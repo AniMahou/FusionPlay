@@ -2,6 +2,8 @@ node_modules
 dist
 server/animahou.db*
 server/amq/data/
+server/trivia/data/
+/trivia/
 cloud/
 unmatched.csv
 server/uploads/*

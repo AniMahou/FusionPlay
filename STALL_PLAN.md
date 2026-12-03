@@ -13,7 +13,7 @@ Every game except the Anime Music Quiz and Anime Shiritori has two separate segm
 | 2 | Anime Music Quiz | PvP, changed to **solo** | Built and online |
 | 3 | Link the Meme | Solo | Event page only ("Coming soon") |
 | 4 | Anime Shiritori | PvP | Built and online (rooms for 2 to 12 players) |
-| 5 | Anime / HoYoverse Trivia Quiz | Solo | Event page only ("Coming soon") |
+| 5 | Anime / HoYoverse Trivia Quiz | Solo | Built (needs the wrong options for each question) |
 
 ### 1. Anime / HoYoverse Bingo (PvP)
 Two players are paired and get a grid of anime wallpapers or character pictures. The first to identify the required number of them and fill the grid wins.
@@ -44,9 +44,14 @@ A word chain: each player names an **anime title or character** that starts with
 Open: the PDF says two players; the site allows up to 12 in a room.
 
 ### 5. Anime / HoYoverse Trivia Quiz (solo)
-A mixed bag of questions. Players choose Anime, HoYoverse or both. The highest score wins.
+A mixed bag of questions. Players choose Anime, Genshin or Mixed. The highest score wins.
+- 25 multiple-choice questions a game, drawn at random. 20 seconds each.
+- Right **+10**, wrong **−5**, no answer **0**.
+- Questions come from the question doc: AT1–AT4 (Anime: symbols, quotes, silhouettes, name the anime) and G1–G2 (Genshin).
+- Anime sets have 25 questions each: 3 symbols, 5 quotes, 6 silhouettes, 11 "name the anime".
+- The question writers add three wrong options per question in the spreadsheet (`trivia/questions.csv`); see the README.
 
-Open: number of questions, time per question, scoring, and who writes the questions.
+Open: the wrong options for every question.
 
 ## Running the stall
 

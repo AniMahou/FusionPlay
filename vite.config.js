@@ -7,9 +7,9 @@ export default defineConfig({
     name: 'animahou-api',
     async configureServer(server) {
       const { app } = await import('./server/app.js');
-      server.middlewares.use((req, res, next) => (req.url.startsWith('/api') || req.url.startsWith('/uploads') ? app(req, res, next) : next()));
+      server.middlewares.use((req, res, next) => (req.url.startsWith('/api') || req.url.startsWith('/uploads') || req.url.startsWith('/trivia-img') ? app(req, res, next) : next()));
     },
   }],
-  server: { watch: { ignored: ['**/server/animahou.db*', '**/server/uploads/**', '**/server/amq/data/**'] } },
+  server: { watch: { ignored: ['**/server/animahou.db*', '**/server/uploads/**', '**/server/amq/data/**', '**/server/trivia/data/**'] } },
   build: { rollupOptions: { input: { main: resolve('index.html'), admin: resolve('admin.html') } } },
 });

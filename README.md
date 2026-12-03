@@ -31,6 +31,31 @@ node scripts/import-amq.mjs songs.zip --segment genshin    # Genshin
 
 The answer comes from the file name (`Attack on Titan - Opening 1.mp3`) or from an `answers.csv` in the zip with the columns `file,answer,start` (`start` = second to begin playing at). Check the printed answers. Unmatched songs are listed in `unmatched.csv`. Add `--replace` to start over. Scores are not saved until registration is added.
 
+## Trivia Quiz (solo)
+25 multiple-choice questions, 20 seconds each: right +10, wrong −5, no answer 0. Players pick Anime, Genshin or Mixed (both sides about evenly). Questions are drawn at random, and the same answer never comes up twice in one game. The server keeps the clock and the answers: the browser gets each question's four options only when it is shown, and learns the right one only after answering.
+
+The questions live in a spreadsheet (one row per question) plus a folder of pictures. Both stay out of git, in `trivia/` and `server/trivia/data/`:
+
+| Column | What |
+|---|---|
+| `set`, `number` | Where the question comes from (AT1–AT4, G1–G2 in the question doc), for reference |
+| `segment` | `anime` or `genshin` |
+| `type` | `symbol`, `quote`, `silhouette`, `anime`, … (used to group look-alike options) |
+| `prompt` | The question shown, e.g. "Which anime is this?" |
+| `quote` | The quote, for quote questions |
+| `image` | A file name in the pictures folder; empty for text-only questions |
+| `answer`, `wrong1`, `wrong2`, `wrong3` | The right answer and three wrong options |
+
+Edit it in Google Sheets, download it as CSV, then load it (this replaces all questions):
+
+```
+node scripts/import-trivia.mjs trivia/questions.csv --images trivia/images
+```
+
+Rows without three wrong options are skipped and listed. To try the game before the options are written, add `--fill-missing`: blanks are filled with the answers of other questions of the same type. The import shrinks pictures to WebP if `sharp` or `ffmpeg` is installed; otherwise it copies them as they are, so keep them small (the pictures in `trivia/images` are already JPEGs within 1280×960).
+
+For the online copy, apply the new table once with `npx wrangler d1 migrations apply animahou-stall --remote`, then `npm run cloud:deploy` and `npx wrangler d1 execute animahou-stall --remote --file cloud/seed.sql`.
+
 ## Share a public link (Cloudflare quick tunnel)
 
 ```bash

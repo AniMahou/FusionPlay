@@ -9,6 +9,8 @@ import { Matcher } from './shiritori/matcher.js';
 import { ShiritoriRooms } from './shiritori/rooms.js';
 import { amq } from './amq/routes.js';
 import { animeList } from './amq/data.js';
+import { trivia } from './trivia/routes.js';
+import { IMG_DIR as TRIVIA_IMG } from './trivia/data.js';
 
 const UPLOADS = fileURLToPath(new URL('./uploads/', import.meta.url));
 // The only admin credential comes from the environment (or a local .env file, never committed).
@@ -104,6 +106,10 @@ app.post('/api/plays/:id/finish', route((req) => {
 
 /* ========== Anime Music Quiz ========== */
 app.use('/api/amq', amq);
+/* ========== Trivia Quiz ========== */
+app.use('/api/trivia', trivia);
+app.use('/trivia-img', express.static(TRIVIA_IMG, { maxAge: '1d', fallthrough: false }));
+
 app.get('/data/anime.json', (req, res) => res.set('Cache-Control', 'public, max-age=3600').json(animeList().map((a) => [a.id, a.title, a.alt])));
 
 /* ========== Anime Shiritori rooms (public; players join from any device) ========== */

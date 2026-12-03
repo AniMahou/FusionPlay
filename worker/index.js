@@ -1,5 +1,6 @@
 // The stall site as one Worker: static pages (ASSETS), the music quiz (D1) and Shiritori rooms (Durable Object).
 import { amq } from './amq.js';
+import { trivia } from './trivia.js';
 import { events, realms } from './catalog.js';
 export { ShiritoriHub } from './hub.js';
 
@@ -11,6 +12,7 @@ export default {
       if (path === '/api/catalog') return Response.json({ realms, events });
       if (path === '/api/leaderboard') return Response.json([]);       // scores arrive with registration
       if (path.startsWith('/api/amq/')) return await amq(req, env, path.slice('/api/amq'.length));
+      if (path.startsWith('/api/trivia/')) return await trivia(req, env, path.slice('/api/trivia'.length));
       if (path.startsWith('/api/shiritori/')) return await env.HUB.get(env.HUB.idFromName('hub')).fetch(req);
     } catch (e) {
       console.log(e.stack);

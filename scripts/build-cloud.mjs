@@ -7,6 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { animeList, keysOf, tracks, AMQ_DIR } from '../server/amq/data.js';
+import { questions as triviaQuestions, IMG_DIR as TRIVIA_IMG } from '../server/trivia/data.js';
 
 const SITE = 'cloud/site', CLIP_SECONDS = 30, LIVE = 'https://animahou-stall.archons-gambit.workers.dev';
 rmSync('cloud', { recursive: true, force: true });
@@ -56,5 +57,41 @@ if (local) {
 }
 // A site without songs would replace the live clips with nothing on deploy, so stop here instead.
 if (!id) throw new Error('No songs found, locally or online. Not building, so the live quiz keeps its songs.');
+
+// Trivia Quiz: questions from server/trivia/data/ (scripts/import-trivia.mjs), or else from the live site, like the songs.
+mkdirSync(`${SITE}/trivia-img`, { recursive: true });
+sql.push('DELETE FROM trivia_questions;');
+const tq = (r) => `INSERT INTO trivia_questions (id, segment, set_name, kind, prompt, quote, image, answer, wrong) VALUES (${Number(r.id)}, ${q(r.segment)}, ${q(r.set_name)}, ${q(r.kind)}, ${q(r.prompt)}, ${q(r.quote)}, ${q(r.image)}, ${q(r.answer)}, ${q(r.wrong)});`;
+let tCount = 0;
+const localTrivia = triviaQuestions();
+if (localTrivia.length) {
+  for (const t of localTrivia) {
+    if (t.image) cpSync(`${TRIVIA_IMG}/${t.image}`, `${SITE}/trivia-img/${t.image}`);
+    sql.push(tq({ ...t, set_name: t.set, wrong: JSON.stringify(t.wrong) }));
+    tCount++;
+  }
+} else {
+  console.log('No trivia questions on this computer: downloading them from the live site.');
+  let rows = [];
+  try {
+    const out = execFileSync('npx', ['--yes', 'wrangler', 'd1', 'execute', 'animahou-stall', '--remote', '--json', '--command', 'SELECT * FROM trivia_questions ORDER BY id'], { maxBuffer: 1 << 26 }).toString();
+    rows = JSON.parse(out.slice(out.indexOf('[')))[0].results;
+  } catch { console.log('The live database has no trivia questions yet (run the migrations first).'); }
+  for (const r of rows) {
+    if (r.image) {
+      let data = null;
+      for (let k = 0; k < 4 && !data; k++) {
+        const res = await fetch(`${LIVE}/trivia-img/${r.image}`).catch(() => null);
+        if (res?.ok && (res.headers.get('content-type') || '').startsWith('image')) data = Buffer.from(await res.arrayBuffer());
+      }
+      if (!data) throw new Error(`Could not download the trivia picture ${r.image}. Nothing was changed; try again.`);
+      writeFileSync(`${SITE}/trivia-img/${r.image}`, data);
+    }
+    sql.push(tq(r));
+    tCount++;
+  }
+}
+if (!tCount) console.log('No trivia questions found anywhere: the Trivia page will say "Questions coming soon".');
+
 writeFileSync('cloud/seed.sql', sql.join('\n'));
-console.log(`${id} song clips (${(bytes / 1e6).toFixed(1)} MB), ${anime.length} anime keys. Upload size: see cloud/site.`);
+console.log(`${id} song clips (${(bytes / 1e6).toFixed(1)} MB), ${anime.length} anime keys, ${tCount} trivia questions. Upload size: see cloud/site.`);

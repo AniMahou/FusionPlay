@@ -2,6 +2,7 @@ import lottie from 'lottie-web/build/player/lottie_light';
 import { mountScene, sceneThumb } from './scenes.js';
 import { createAmq } from './amq.js';
 import { createShiritori } from './shiritori.js';
+import { createTrivia } from './trivia.js';
 
 const app = document.getElementById('app');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -19,7 +20,10 @@ const ART = {
   trivia: { anime: 'voice-character', genshin: 'sumeru', icon: 'compass' },
 };
 const SEGMENTS = { anime: 'Anime', genshin: 'Genshin' };
-function themed(ev, segment = 'anime') {
+// Trivia can also mix both sides in one game.
+const segmentsFor = (ev) => (ev.kind === 'trivia' ? { ...SEGMENTS, mixed: 'Mixed' } : SEGMENTS);
+function themed(ev, wanted = 'anime') {
+  const segment = wanted === 'mixed' ? 'genshin' : wanted;
   const art = ART[ev.kind] || ART.trivia, file = art[segment], base = `/media/${segment === 'anime' ? 'anime' : 'hoyoverse'}/${file}`;
   const scene = segment === 'anime' ? ev.theme.scene : file === 'sumeru' ? 'sumeru' : file;
   return { ...ev, theme: { ...ev.theme, scene, bg: `${base}.jpg`, video: `${base}.mp4` } };
@@ -190,12 +194,12 @@ function mountEmblem(el) {
 }
 
 /* ---------- 2. One page per event, with the Anime / Genshin switch ---------- */
-const toggle = (id, segment) => `<nav class="seg-toggle" aria-label="Section">${Object.entries(SEGMENTS).map(([k, label]) => `<a href="#/event/${id}/${k}"${k === segment ? ' aria-current="true"' : ''}>${label}</a>`).join('')}</nav>`;
+const toggle = (id, segment, options = SEGMENTS) => `<nav class="seg-toggle" aria-label="Section">${Object.entries(options).map(([k, label]) => `<a href="#/event/${id}/${k}"${k === segment ? ' aria-current="true"' : ''}>${label}</a>`).join('')}</nav>`;
 
 function eventPage(id, wanted) {
   const found = events.find((e) => e.id === id);
   if (!found) return missing();
-  const segment = SEGMENTS[wanted] ? wanted : 'anime', ev = themed(found, segment);
+  const sides = segmentsFor(found), segment = sides[wanted] ? wanted : 'anime', ev = themed(found, segment);
   if (ev.kind === 'shiritori' && segment === 'anime') {
     shiritori.setup(ev);
     app.querySelector('.shiri-setup').insertAdjacentHTML('beforebegin', toggle(id, segment));
@@ -205,10 +209,10 @@ function eventPage(id, wanted) {
   stopMusic();
   app.innerHTML = `
     <a class="btn btn-ghost btn-sm screen" href="#/"><span class="badge">${icon('back')}</span>All events</a>
-    ${toggle(id, segment)}
+    ${toggle(id, segment, sides)}
     <section class="event-page screen">
       <div class="event-intro">
-        <span class="eyebrow-star">${icon((ART[ev.kind] || ART.trivia).icon)} ${SEGMENTS[segment]}</span>
+        <span class="eyebrow-star">${icon((ART[ev.kind] || ART.trivia).icon)} ${sides[segment]}</span>
         <h1 class="display">${esc(ev.name)}</h1>
         <p>${esc(ev.blurb)}</p>
       </div>
@@ -216,11 +220,13 @@ function eventPage(id, wanted) {
     </section>`;
   const play = app.querySelector('#play');
   if (ev.kind === 'amq') return amq.intro(play, segment);
+  if (ev.kind === 'trivia') return trivia.intro(play, segment);
   play.innerHTML = `<h2 class="display gold-text">Coming soon</h2><p class="sub">The ${SEGMENTS[segment]} side of ${esc(ev.name)} is being built.</p>`;
 }
 
 /* ---------- Anime Music Quiz (see amq.js) and Anime Shiritori (see shiritori.js) ---------- */
 const amq = createAmq({ app, esc, icon, stopMusic, setCleanup: (fn) => { cleanup = fn; } });
+const trivia = createTrivia({ app, esc, icon, stopMusic, setCleanup: (fn) => { cleanup = fn; } });
 const shiritori = createShiritori({
   app, esc, icon, setTheme, setMusic, stopMusic, reduce,
   setCleanup: (fn) => { cleanup = fn; },

@@ -441,3 +441,18 @@ body.wallpaper .bg-img.on { transform: none; }
 .combo li[aria-selected="true"], .combo li:hover { background: var(--cream); color: #1E1A14; }
 .combo li.none { cursor: default; color: var(--text-2); background: none; }
 .amq .verdict small { display: block; margin-top: var(--s-1); font-size: var(--t-lg); color: var(--text); }
+
+/* ---------- Trivia Quiz ---------- */
+.trivia { gap: var(--s-3); margin-top: var(--s-2); }
+.trivia .opt { min-height: 52px; }
+.trivia #phase { font: 700 var(--t-lg)/1.3 var(--f-display); color: var(--text); }
+.trivia .timer-track { height: 10px; overflow: hidden; border-radius: 999px; background: rgb(236 229 216 / .14); }
+.trivia .timer-fill { width: 100%; height: 100%; background: var(--gold-bright); transform-origin: left; transition: background .3s; }
+.trivia.low .timer-fill { background: var(--wrong); }
+.trivia.low .amq-clock b { color: #F0A49A; }
+.tv-pic { margin: 0; display: grid; place-items: center; border-radius: 12px; background: rgb(6 8 16 / .55); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.tv-pic img { display: block; max-width: 100%; max-height: clamp(180px, calc(100vh - 430px), 460px); object-fit: contain; }
+.tv-quote { margin: 0; padding: var(--s-5) var(--s-6); border-left: 3px solid var(--gold); border-radius: 0 12px 12px 0; background: rgb(6 8 16 / .45);
+  font: 600 var(--t-lg)/1.5 var(--f-ui); font-style: italic; color: var(--text); }
+.trivia .opt.picked:not(.right):not(.wrong) { border-color: var(--gold-bright); }
+@media (max-width: 640px) { .tv-pic img { max-height: 27vh; } .trivia .opt { min-height: 46px; } .tv-quote { padding: var(--s-4); font-size: var(--t-md); } }
