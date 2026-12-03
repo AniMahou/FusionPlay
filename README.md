@@ -15,6 +15,22 @@ npm run dev
 `npm run dev` starts one process: Vite serves the pages, and the API (`server/app.js`) runs inside it.
 For the stall laptop, `npm run preview` builds the site and serves everything from `server/index.js`.
 
+## Online copy (Cloudflare)
+https://animahou-stall.archons-gambit.workers.dev runs the five-event site without the laptop: pages, the music quiz (30-second clips, D1) and Shiritori rooms (a Durable Object). Admin, scores and registration stay on the local server for now.
+Update it: `node scripts/build-cloud.mjs`, then `../ArchonsGambit/node_modules/.bin/wrangler deploy` (add `d1 execute animahou-stall --remote --file cloud/seed.sql` when songs change).
+
+## Anime Music Quiz (solo)
+The song plays for 15 seconds (right answer +15), then 10 more seconds to guess (+10). Wrong: −5. No answer: 0. Up to 10 songs a game. The answer box searches the AniList titles already stored for Shiritori, so no API key or internet is needed. Another season of the same show counts as right.
+
+Add songs from a zip or folder (they stay in `server/amq/data/`, never committed):
+
+```
+node scripts/import-amq.mjs songs.zip                      # Anime
+node scripts/import-amq.mjs songs.zip --segment genshin    # Genshin
+```
+
+The answer comes from the file name (`Attack on Titan - Opening 1.mp3`) or from an `answers.csv` in the zip with the columns `file,answer,start` (`start` = second to begin playing at). Check the printed answers. Unmatched songs are listed in `unmatched.csv`. Add `--replace` to start over. Scores are not saved until registration is added.
+
 ## Share a public link (Cloudflare quick tunnel)
 
 ```bash

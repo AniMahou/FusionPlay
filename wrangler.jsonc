@@ -1,0 +1,12 @@
+{
+  // The stall site in the cloud: static pages, the music quiz API and the Shiritori rooms, all in one Worker.
+  // Build the upload first:  node scripts/build-cloud.mjs      Deploy:  wrangler deploy
+  "name": "animahou-stall",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./cloud/site", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "animahou-stall", "database_id": "6f281cd1-05fd-4d75-a092-2e5c65a8f2fd", "migrations_dir": "migrations" }],
+  "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "ShiritoriHub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ShiritoriHub"] }]
+}

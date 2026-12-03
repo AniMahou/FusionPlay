@@ -1,6 +1,9 @@
 node_modules
 dist
 server/animahou.db*
+server/amq/data/
+cloud/
+unmatched.csv
 server/uploads/*
 !server/uploads/.gitkeep
 .DS_Store
@@ -11,3 +14,5 @@ public/media/**
 marketing/
 rulebook/img/
 rulebook/*.pdf
+.wrangler/
+*.log

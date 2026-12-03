@@ -10,7 +10,7 @@ const saveToken = (code, t) => { try { localStorage.setItem(tokenKey(code), t); 
 const dropToken = (code) => { try { localStorage.removeItem(tokenKey(code)); } catch { /* ignore */ } };
 
 export function createShiritori(ctx) {
-  const { app, esc, icon, setTheme, setMusic, stopMusic, realmName, reduce, setCleanup } = ctx;
+  const { app, esc, icon, setTheme, setMusic, stopMusic, reduce, setCleanup } = ctx;
   const GAME_TRACK = { src: '/media/anime/shiritori.mp3', label: 'Call of Silence' };
   const memoryTokens = new Map();
 
@@ -33,7 +33,7 @@ export function createShiritori(ctx) {
   function setup(ev, presetCode = '') {
     theme(ev);
     app.innerHTML = `
-      <a class="btn btn-ghost btn-sm screen" href="#/realm/${ev.realm}"><span class="badge">${icon('back')}</span>${esc(realmName(ev.realm))} events</a>
+      <a class="btn btn-ghost btn-sm screen" href="#/"><span class="badge">${icon('back')}</span>All events</a>
       <section class="event-page shiri-setup screen">
         <div class="event-intro">
           <span class="eyebrow-star">${icon('wish')} Multiplayer word chain</span>
@@ -270,7 +270,7 @@ export function createShiritori(ctx) {
           <h1 class="display">${winner?.id === r.you.id ? 'You win!' : 'wins the room'}</h1>
           <ol class="shiri-rank">${ranked.map((p, i) => `<li><span class="rank">${i + 1}</span><b>${esc(p.name)}</b><span>${p.words} ${p.words === 1 ? 'word' : 'words'}</span><b>${p.score}</b></li>`).join('')}</ol>
           <p class="muted">Chain length: ${r.chain.length}. Scores are on today's leaderboard.</p>
-          <div class="form-foot" style="gap:12px"><a class="btn btn-ghost" href="#/realm/${ev.realm}">Back to events</a><a class="btn" href="#/event/${ev.id}"><span class="badge">${icon('wish')}</span>New room</a></div>
+          <div class="form-foot" style="gap:12px"><a class="btn btn-ghost" href="#/">Back to events</a><a class="btn" href="#/event/${ev.id}"><span class="badge">${icon('wish')}</span>New room</a></div>
         </section>`;
     }
 

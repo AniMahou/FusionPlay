@@ -12,9 +12,10 @@ const START_LETTERS = 'abcdeghikmnorstuy';
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L to avoid misreads
 
 export class ShiritoriRooms {
-  constructor({ matcher, db }) {
+  // timer: false lets the cloud Worker run tick() itself on every request instead of keeping a timer.
+  constructor({ matcher, db, timer = true }) {
     this.matcher = matcher; this.db = db; this.rooms = new Map();
-    this.timer = setInterval(() => this.tick(), 400); this.timer.unref?.();
+    if (timer) { this.timer = setInterval(() => this.tick(), 400); this.timer.unref?.(); }
   }
 
   /* ---------- Lobby ---------- */

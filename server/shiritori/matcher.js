@@ -92,7 +92,11 @@ export class Matcher {
 
   static fromSeed(path) {
     if (!existsSync(path)) return new Matcher([]);
-    const { anime, characters } = JSON.parse(readFileSync(path, 'utf8'));
+    return Matcher.fromData(JSON.parse(readFileSync(path, 'utf8')));
+  }
+
+  /** The same index from already-parsed seed data (the cloud Worker has no files to read). */
+  static fromData({ anime, characters }) {
     const entities = [];
     for (const a of anime) {
       const full = [a.english, a.romaji, ...(a.synonyms || [])].map(clean).filter((n) => n && isLatin(n));

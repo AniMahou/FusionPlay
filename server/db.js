@@ -106,3 +106,21 @@ if (!db.prepare("SELECT 1 FROM events WHERE id = 'shiritori'").get()) {
   db.prepare(`INSERT INTO events (id, realm_id, name, blurb, theme_name, scene, tint1, tint2, time_limit, kind, sort)
     VALUES ('shiritori', 'anime', 'Anime Shiritori', '1v1. Name a character or anime that starts with the last letter.', 'Shiritori', 'realm-anime', '#1A1030', '#F4B6C6', 20, 'shiritori', -1)`).run();
 }
+
+// The stall runs five events. Applied once; events added later in the admin are left alone.
+if (db.prepare('PRAGMA user_version').get().user_version < 1) {
+  const FIVE = [
+    ["bingo", "Anime Bingo", "bingo", "Two players, one grid of pictures. Name them fastest.", "home", "#1B2A52", "#E8C47A"],
+    ["amq", "Anime Music Quiz", "amq", "Hear a song for 15 seconds, then name where it is from.", "yourname", "#14305C", "#F4B6C6"],
+    ["meme", "Link the Meme", "meme", "Match each meme to the moment it belongs to.", "jjk", "#22122F", "#C9A0E8"],
+    ["shiritori", "Anime Shiritori", "shiritori", "Name a character or anime that starts with the last letter.", "realm-anime", "#1A1030", "#F4B6C6"],
+    ["trivia", "Trivia Quiz", "trivia", "A mixed bag of questions. Highest score wins.", "mondstadt", "#14284A", "#D3BC8E"],
+  ];
+  tx(() => {
+    db.exec(`DELETE FROM events WHERE id NOT IN (${FIVE.map((e) => `'${e[0]}'`).join(',')})`);
+    const upsert = db.prepare(`INSERT INTO events (id, realm_id, name, kind, blurb, scene, tint1, tint2, theme_name, sort)
+      VALUES (?, 'anime', ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind, blurb = excluded.blurb, sort = excluded.sort`);
+    FIVE.forEach(([id, name, kind, blurb, scene, t1, t2], i) => upsert.run(id, name, kind, blurb, scene, t1, t2, name, i));
+    db.exec('PRAGMA user_version = 1');
+  });
+}

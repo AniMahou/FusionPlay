@@ -1,0 +1,21 @@
+// The stall site as one Worker: static pages (ASSETS), the music quiz (D1) and Shiritori rooms (Durable Object).
+import { amq } from './amq.js';
+import { events, realms } from './catalog.js';
+export { ShiritoriHub } from './hub.js';
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url), path = url.pathname;
+    if (!path.startsWith('/api/')) return env.ASSETS.fetch(req);
+    try {
+      if (path === '/api/catalog') return Response.json({ realms, events });
+      if (path === '/api/leaderboard') return Response.json([]);       // scores arrive with registration
+      if (path.startsWith('/api/amq/')) return await amq(req, env, path.slice('/api/amq'.length));
+      if (path.startsWith('/api/shiritori/')) return await env.HUB.get(env.HUB.idFromName('hub')).fetch(req);
+    } catch (e) {
+      console.log(e.stack);
+      return Response.json({ error: 'Something went wrong on the server.' }, { status: 500 });
+    }
+    return Response.json({ error: 'Not found.' }, { status: 404 });
+  },
+};

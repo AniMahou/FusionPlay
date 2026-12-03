@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { db, tx } from './db.js';
 import { Matcher } from './shiritori/matcher.js';
 import { ShiritoriRooms } from './shiritori/rooms.js';
+import { amq } from './amq/routes.js';
+import { animeList } from './amq/data.js';
 
 const UPLOADS = fileURLToPath(new URL('./uploads/', import.meta.url));
 // The only admin credential comes from the environment (or a local .env file, never committed).
@@ -53,7 +55,7 @@ const leaderboard = (eventId, limit = 10, todayOnly = false) => q(`
 /* ========== Public (kiosk) ========== */
 app.get('/api/catalog', route(() => ({
   realms: q('SELECT * FROM realms ORDER BY sort').all().map((r) => ({ id: r.id, name: r.name, blurb: r.blurb, tint: [r.tint1, r.tint2] })),
-  events: q(`${EVENTS_SQL} WHERE e.status = 'open' ORDER BY e.sort, e.name`).all().map(eventRow).filter((e) => e.kind === 'shiritori' || e.questionCount > 0),
+  events: q(`${EVENTS_SQL} WHERE e.status = 'open' ORDER BY e.sort, e.name`).all().map(eventRow),
 })));
 
 app.get('/api/leaderboard', route((req) => leaderboard(req.query.event || null, 8, req.query.today === '1')));
@@ -99,6 +101,10 @@ app.post('/api/plays/:id/finish', route((req) => {
   const rank = q('SELECT COUNT(*) + 1 r FROM plays WHERE event_id = ? AND finished_at IS NOT NULL AND score > ?').get(play.event_id, play.score).r;
   return { score: play.score, max: n * 300, rank };
 }));
+
+/* ========== Anime Music Quiz ========== */
+app.use('/api/amq', amq);
+app.get('/data/anime.json', (req, res) => res.set('Cache-Control', 'public, max-age=3600').json(animeList().map((a) => [a.id, a.title, a.alt])));
 
 /* ========== Anime Shiritori rooms (public; players join from any device) ========== */
 const matcher = Matcher.fromSeed(fileURLToPath(new URL('./seed/shiritori.json', import.meta.url)));
