@@ -17,7 +17,7 @@ For the stall laptop, `npm run preview` builds the site and serves everything fr
 
 ## Online copy (Cloudflare)
 https://animahou-stall.archons-gambit.workers.dev runs the five-event site without the laptop: pages, the music quiz (30-second clips, D1) and Shiritori rooms (a Durable Object). Admin, scores and registration stay on the local server for now.
-Update it: `node scripts/build-cloud.mjs`, then `../ArchonsGambit/node_modules/.bin/wrangler deploy` (add `d1 execute animahou-stall --remote --file cloud/seed.sql` when songs change).
+Update it with `npm run cloud:deploy` (needs `npx wrangler login` once). Without the songs on this computer, the build downloads the clips and answers from the live site, so a deploy from a fresh clone keeps them. When songs change, also run `npx wrangler d1 execute animahou-stall --remote --file cloud/seed.sql`.
 
 ## Anime Music Quiz (solo)
 The song plays for 15 seconds (right answer +15), then 10 more seconds to guess (+10). Wrong: −5. No answer: 0. Up to 10 songs a game. The answer box searches the AniList titles already stored for Shiritori, so no API key or internet is needed. Another season of the same show counts as right.

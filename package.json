@@ -8,7 +8,9 @@
     "build": "vite build",
     "start": "node server/index.js",
     "preview": "npm run build && npm start",
-    "share": "vite build && node scripts/share.js"
+    "share": "vite build && node scripts/share.js",
+    "cloud:build": "node scripts/build-cloud.mjs",
+    "cloud:deploy": "node scripts/build-cloud.mjs && npx --yes wrangler deploy"
   },
   "devDependencies": {
     "vite": "^5.4.10"
