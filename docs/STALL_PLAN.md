@@ -20,16 +20,16 @@ Two players are paired and get a grid of anime wallpapers or character pictures.
 
 Open: grid size, how many squares win, how a square is claimed (typed name or a pick), and whether a wrong answer costs anything. The pictures are needed.
 
-### 2. Anime Music Quiz (solo)
-The PDF describes a PvP game; the stall runs it **solo**.
-- 20 songs a game, picked at random from the song list (94 songs now).
-- The song plays for **15 seconds**. A right answer in that time scores **+15**.
-- Then **10 more seconds** to guess. A right answer then scores **+10**.
-- A wrong answer scores **−5**. No answer scores **0**.
-- The player types into a box and picks the anime from a dropdown of 5,000 AniList titles. Another season of the same show counts as right.
+### 2. Anime Music Quiz (solo or a room)
+On the event page players switch between **Solo** and **Room with friends**.
+- Each song plays for **15 seconds** and the guess must come in that time. There is no extra guessing time.
+- The player types and picks the anime from a dropdown of 5,000 AniList titles, then presses Answer, or presses Skip.
+- **Solo:** 20 songs. Right **+10**, wrong **−5**, skip or no answer **0**.
+- **Room (PvP):** a host opens a room and gets a 5-letter code; any number of players join with it, and the host starts once at least two are in. 10 songs. Right answers score **+10** for the first, **+8** for the second, **+6** for everyone after, in the order they reach the server. Wrong **−5** for everyone, skip **0**. A round ends when everyone has answered or the 15 seconds are up.
+- Nobody is told during the game whether an answer was right. Scores show at the end (room: the final standings).
 - Songs are added with `scripts/import-amq.mjs` (see README). Five songs from the zip are left out until their anime is confirmed: Styx Helix, Goya no Machiawase, Kimi no Sei, Silky Heart, Yukitoki.
 
-Open: what Genshin players guess (region or track name), if a Genshin segment is wanted.
+Open: Genshin songs (none loaded yet) and what Genshin players guess.
 
 ### 3. Link the Meme (solo)
 The player gets a list of anime or Genshin memes and a separate list of situations, and pairs each meme with its situation. Each right pair scores; the highest score wins.
@@ -44,20 +44,25 @@ A word chain: each player names an **anime title or character** that starts with
 Open: the PDF says two players; the site allows up to 12 in a room.
 
 ### 5. Anime / HoYoverse Trivia Quiz (solo)
-A mixed bag of questions. Players choose Anime, Genshin or Mixed. The highest score wins.
+Players choose **Anime** or **Genshin**. There is no mixed round.
 - 25 multiple-choice questions a game, drawn at random. 20 seconds each.
-- Right **+10**, wrong **−5**, no answer **0**.
+- Right **+10**, wrong **−5**, skip or no answer **0**.
+- After picking an answer the player only sees "Answer saved", never whether it was right, then presses Next question. Skip moves on without answering.
+- At the end: a thank-you screen with the score and the live leaderboard.
 - Questions come from the question doc: AT1–AT4 (Anime: symbols, quotes, silhouettes, name the anime) and G1–G2 (Genshin).
-- Anime sets have 25 questions each: 3 symbols, 5 quotes, 6 silhouettes, 11 "name the anime".
-- The question writers add three wrong options per question in the spreadsheet (`trivia/questions.csv`); see the README.
 
-Open: the wrong options for every question.
+Open: the real wrong options for every question.
+
+## Registration, leaderboard and answer times
+- Before the first game a player enters a **name and phone number** once; the phone remembers them. The same number later is the same player.
+- Each event page shows a **live leaderboard** (names and scores, refreshed every few seconds) under the Start button, and again on the thank-you screen. The trophy button in the top bar shows all of them. A player's best game counts; a tie goes to the faster total answer time.
+- Every answer is stored with the **seconds it took**, counted by the server from the moment the question or song started. Skips and time-outs have no time. Players never see these times.
+- Staff see players with phone numbers, finished games and every answer at **/staff.html** on the online site, with CSV downloads. It needs the stall password (Worker secret `ADMIN_PASSWORD`).
 
 ## Running the stall
 
-- **Online:** https://animahou-stall.archons-gambit.workers.dev (music quiz and Shiritori, no laptop needed; venue internet required).
-- **Offline backup:** the stall laptop runs the same site with `npm run preview`.
-- **Not built yet:** registration, saved scores and the leaderboard. They will be added with registration.
+- **Online:** https://animahou-stall.archons-gambit.workers.dev. This is where the stall runs; venue internet required.
+- **Offline backup:** the stall laptop (`npm run preview`) still runs the older rules without registration or rooms. It is not kept in step with the online site.
 - Staff: the Archons' Gambit finals are on the same day at Fusion Play, so decide who runs the stall during them.
 
 ## Before 5 December

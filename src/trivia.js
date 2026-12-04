@@ -1,40 +1,45 @@
-// Trivia Quiz, solo: 25 multiple-choice questions, 20 seconds each. +10 right, −5 wrong, 0 for no answer.
-// The server keeps the clock and the answers; this file shows one question at a time.
+// Trivia Quiz, solo: 25 multiple-choice questions, 20 seconds each. +10 right, −5 wrong, 0 for a skip or no answer.
+// Players pick Anime or Genshin (no mixed round). The server keeps the clock and the answers, and says nothing
+// about right or wrong during the game: a picked answer is only "saved". The score shows on the thank-you screen.
+import { api, ensurePlayer, liveBoard, signup, thanks } from './players.js';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
-const SIDE = { anime: 'Anime', genshin: 'Genshin', mixed: 'Mixed' };
+const SIDE = { anime: 'Anime', genshin: 'Genshin' };
 
 export function createTrivia({ app, esc, icon, stopMusic, setCleanup }) {
-  async function call(url, body) {
-    const res = await fetch(`/api/trivia${url}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'The quiz server did not respond. Tell the stall host.');
-    return data;
-  }
+  const call = (url, body) => api(`/api/trivia${url}`, body);
 
-  /** Intro panel inside the event page. */
-  async function intro(host, segment) {
+  /** Play card (sign-up, rules, Start) and the live leaderboard, inside the event page. */
+  async function intro(host, segment, boardHost) {
     let info;
     try { info = await call('/info'); } catch (e) { host.innerHTML = `<p class="hint err">${esc(e.message)}</p>`; return; }
     const { rules, counts } = info, count = counts[segment] || 0;
     host.innerHTML = `
-      <h2 class="display gold-text">How it works</h2>
+      <h2 class="display">How it works</h2>
       <ul class="facts amq-rules">
-        <li>${icon('compass')} ${count ? `${Math.min(rules.rounds, count)} questions` : 'No questions added yet'}${segment === 'mixed' ? ', Anime and Genshin' : ''}</li>
-        <li>${icon('scroll')} ${rules.time} seconds each. Pick one of four answers</li>
-        <li>${icon('star')} Right: +${rules.right}. Wrong: ${rules.wrong}. No answer: 0</li>
+        <li>${count ? `${Math.min(rules.rounds, count)} questions, ${rules.time} seconds each` : 'No questions added yet'}</li>
+        <li>Pick one of four answers, or skip</li>
+        <li><span class="pts-row"><b>+${rules.right}</b> right <b>${rules.wrong}</b> wrong <b>0</b> skipped</span></li>
       </ul>
+      <div id="signup"></div>
       <p class="hint err" id="tv-error" hidden></p>
       <div class="form-foot"><button class="btn" id="tv-go" ${count ? '' : 'disabled'}>${count ? 'Start' : 'Questions coming soon'}</button></div>`;
+    signup(host.querySelector('#signup'), esc);
+    if (boardHost) setCleanup(liveBoard(boardHost, esc, { event: 'trivia', segment }));
     host.querySelector('#tv-go').addEventListener('click', async (e) => {
-      const btn = e.currentTarget; btn.disabled = true;
-      try { await play(segment, rules); } catch (ex) { btn.disabled = false; const p = host.querySelector('#tv-error'); p.textContent = ex.message; p.hidden = false; }
+      const btn = e.currentTarget, err = host.querySelector('#tv-error');
+      btn.disabled = true; err.hidden = true;
+      try { await ensurePlayer(host); } catch { btn.disabled = false; return; }
+      try { await play(segment, rules); } catch (ex) {
+        btn.disabled = false; err.textContent = ex.message; err.hidden = false;
+        if (ex.status === 401) signup(host.querySelector('#signup'), esc);
+      }
     });
   }
 
   async function play(segment, rules) {
     const game = await call('/games', { segment });
-    let timer = null, alive = true, score = 0, right = 0, onKey = null;
+    let timer = null, alive = true, onKey = null;
     const stop = () => { alive = false; clearInterval(timer); if (onKey) removeEventListener('keydown', onKey); };
     setCleanup(stop);
     stopMusic();
@@ -54,13 +59,13 @@ export function createTrivia({ app, esc, icon, stopMusic, setCleanup }) {
       let sent = false, started = false;
       app.innerHTML = `
         <section class="panel quiz trivia screen">
-          <div class="quiz-top"><span class="who">Trivia, ${SIDE[segment]}</span><span class="count">${n + 1} / ${q.total}</span><span class="pts">${score} pts</span></div>
+          <div class="quiz-top"><span class="who">Trivia, ${SIDE[segment]}</span><span class="count">${n + 1} / ${q.total}</span></div>
           <div class="amq-clock" role="timer" aria-live="off"><span id="phase">${esc(q.prompt)}</span><b id="left">${rules.time}</b></div>
           <div class="timer-track"><div class="timer-fill" id="fill"></div></div>
           ${q.image ? `<figure class="tv-pic"><img src="${esc(q.image)}" alt="Picture for this question"></figure>` : ''}
           ${q.quote ? `<blockquote class="tv-quote">“${esc(q.quote)}”</blockquote>` : ''}
           <ul class="options">${q.options.map((o, k) => `<li><button class="opt" data-k="${k}" disabled><span class="key">${LETTERS[k]}</span><span>${esc(o)}</span></button></li>`).join('')}</ul>
-          <div class="quiz-foot"><p class="verdict" aria-live="polite"></p><span id="next-slot"></span></div>
+          <div class="quiz-foot"><p class="verdict" aria-live="polite"></p><span id="next-slot"><button class="btn btn-ghost btn-sm" id="skip" disabled>Skip</button></span></div>
         </section>`;
       // The Start / Next button may sit low on the page; once laid out, show the question from the top.
       window.scrollTo(0, 0); requestAnimationFrame(() => window.scrollTo(0, 0));
@@ -68,29 +73,31 @@ export function createTrivia({ app, esc, icon, stopMusic, setCleanup }) {
       // The next question loads while this one is answered, so the next picture shows at once.
       let upcoming = null;
 
-      async function answer(choice) {
+      // choice: an option index, or null for a skip or the clock running out.
+      async function answer(choice, why) {
         if (sent || !started) return;
         sent = true; clearInterval(timer);
         opts.forEach((b) => { b.disabled = true; });
+        $('#skip').disabled = true;
         if (choice !== null) opts[choice].classList.add('picked');
         let r;
         try { r = await call(`/games/${game.id}/answer`, { n, choice }); }
-        catch (ex) { sent = false; opts.forEach((b) => { b.disabled = false; }); verdict.className = 'verdict bad'; verdict.textContent = `${ex.message} Pick again.`; return; }
+        catch (ex) {
+          if (ex.status === 409) { verdict.className = 'verdict'; verdict.textContent = 'Time up'; r = { done: n + 1 >= q.total }; }
+          else { sent = false; opts.forEach((b) => { b.disabled = false; }); $('#skip').disabled = false; verdict.className = 'verdict bad'; verdict.textContent = `${ex.message} Pick again.`; return; }
+        }
         if (!alive) return;
-        score = r.score; right = r.right;
-        $('.pts').textContent = `${score} pts`;
-        opts[r.correct].classList.add('right');
-        if (choice !== null && choice !== r.correct) opts[choice].classList.add('wrong');
         $('#left').textContent = '';
-        verdict.className = `verdict ${r.outcome === 'right' ? 'good' : 'bad'}`;
-        verdict.textContent = r.outcome === 'right' ? `Correct, +${r.points}` : r.outcome === 'wrong' ? `Wrong, ${r.points}` : 'Time up, 0';
+        if (!verdict.textContent) verdict.textContent = why === 'time' ? 'Time up' : choice === null ? 'Skipped' : 'Answer saved';
         if (!r.done) upcoming = fetchQuestion(n + 1);
-        $('#next-slot').innerHTML = `<button class="btn btn-sm" id="next">${r.done ? 'See score' : 'Next question'}</button>`;
-        $('#next').addEventListener('click', () => (r.done ? result(q.total) : round(n + 1, upcoming)));
+        const finish = () => thanks(app, esc, { event: 'trivia', segment, label: `Trivia, ${SIDE[segment]}`, score: r.score ?? 0, setCleanup, again: () => dispatchEvent(new HashChangeEvent('hashchange')) });
+        $('#next-slot').innerHTML = `<button class="btn btn-sm" id="next">${r.done ? 'Finish' : 'Next question'}</button>`;
+        $('#next').addEventListener('click', () => (r.done ? (stop(), finish()) : round(n + 1, upcoming)));
         $('#next').focus();
       }
 
       opts.forEach((b) => b.addEventListener('click', () => answer(+b.dataset.k)));
+      $('#skip').addEventListener('click', () => answer(null, 'skip'));
       if (onKey) removeEventListener('keydown', onKey);
       onKey = (e) => {
         if (e.target.closest?.('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -104,13 +111,14 @@ export function createTrivia({ app, esc, icon, stopMusic, setCleanup }) {
       if (!alive) return;
       started = true;
       opts.forEach((b) => { b.disabled = false; });
+      $('#skip').disabled = false;
       const t0 = performance.now() - clock.elapsed * 1000;
       const tick = () => {
         const left = Math.max(0, rules.time - (performance.now() - t0) / 1000);
         $('#left').textContent = Math.ceil(left);
         $('#fill').style.transform = `scaleX(${left / rules.time})`;
         $('.trivia').classList.toggle('low', left <= 5);
-        if (left <= 0) answer(null);
+        if (left <= 0) answer(null, 'time');
       };
       clearInterval(timer); timer = setInterval(tick, 100); tick();
     }
@@ -119,20 +127,6 @@ export function createTrivia({ app, esc, icon, stopMusic, setCleanup }) {
       app.innerHTML = `<section class="panel quiz trivia screen"><p class="verdict bad">${esc(msg)}</p>
         <div class="quiz-foot"><a class="btn btn-ghost btn-sm" href="#/">All events</a><button class="btn btn-sm" id="retry">Try again</button></div></section>`;
       app.querySelector('#retry').addEventListener('click', () => round(n));
-    }
-
-    function result(total) {
-      stop();
-      app.innerHTML = `
-        <section class="panel result screen">
-          <span class="eyebrow-star">${icon('compass')} Trivia complete</span>
-          <p class="score gold-text">${score}</p>
-          <h1 class="display">${score >= total * rules.right * 0.7 ? 'Outstanding' : score > 0 ? 'Well played' : 'Good try'}</h1>
-          <p class="muted">${right} of ${total} right. Best possible ${total * rules.right}.</p>
-          <hr class="rule" style="width:100%">
-          <div class="form-foot" style="gap:12px"><a class="btn btn-ghost" href="#/">All events</a><button class="btn" id="again">Next player</button></div>
-        </section>`;
-      app.querySelector('#again').addEventListener('click', () => { dispatchEvent(new HashChangeEvent('hashchange')); });
     }
 
     round(0);

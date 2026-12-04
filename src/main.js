@@ -2,6 +2,7 @@ import { mountScene, sceneThumb } from './scenes.js';
 import { createAmq } from './amq.js';
 import { createShiritori } from './shiritori.js';
 import { createTrivia } from './trivia.js';
+import { liveBoard } from './players.js';
 
 const app = document.getElementById('app');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -20,7 +21,7 @@ const ART = {
 };
 const SEGMENTS = { anime: 'Anime', genshin: 'Genshin' };
 // Trivia can also mix both sides in one game.
-const segmentsFor = (ev) => (ev.kind === 'trivia' ? { ...SEGMENTS, mixed: 'Mixed' } : SEGMENTS);
+const segmentsFor = () => SEGMENTS;   // every event has an Anime and a Genshin side; no mixed round
 function themed(ev, wanted = 'anime') {
   const segment = wanted === 'mixed' ? 'genshin' : wanted;
   const art = ART[ev.kind] || ART.trivia, file = art[segment], base = `/media/${segment === 'anime' ? 'anime' : 'hoyoverse'}/${file}`;
@@ -99,16 +100,27 @@ document.getElementById('btn-full').addEventListener('click', () => {
 });
 const overlay = document.getElementById('overlay');
 document.getElementById('btn-board').addEventListener('click', openBoard);
-async function openBoard() {
-  const top = await api('/api/leaderboard?today=1').catch(() => []);
-  overlay.innerHTML = `<div class="panel board" role="dialog" aria-modal="true" aria-labelledby="board-h">
+// The live leaderboards, one per game and side. Names and scores only.
+const BOARDS = [
+  ['Trivia, Anime', { event: 'trivia', segment: 'anime' }], ['Trivia, Genshin', { event: 'trivia', segment: 'genshin' }],
+  ['Music quiz, solo', { event: 'amq', segment: 'anime' }], ['Music quiz, PvP', { event: 'amq', segment: 'anime', mode: 'pvp' }],
+];
+function openBoard() {
+  overlay.innerHTML = `<div class="panel board" role="dialog" aria-modal="true" aria-label="Leaderboards">
     <button class="hud-btn close" aria-label="Close">${icon('close')}</button>
-    <h2 class="display gold-text" id="board-h">Today's leaderboard</h2>
-    ${top.length ? `<ol>${top.map((p, i) => `<li><span class="rank">${i + 1}</span><span>${esc(p.name)}<small>${esc(p.eventName)}</small></span><b>${p.score}</b></li>`).join('')}</ol>`
-      : '<p class="empty">No scores yet today. The first player sets the bar.</p>'}
+    <nav class="board-tabs" aria-label="Leaderboard">${BOARDS.map(([label], k) => `<button type="button" data-k="${k}"${k ? '' : ' aria-current="true"'}>${label}</button>`).join('')}</nav>
+    <div id="hud-board"></div>
   </div>`;
   overlay.hidden = false;
-  const close = () => { overlay.hidden = true; removeEventListener('keydown', esc_); };
+  let stopBoard = () => {};
+  const show = (k) => {
+    stopBoard();
+    overlay.querySelectorAll('.board-tabs button').forEach((b) => b.toggleAttribute('aria-current', +b.dataset.k === k));
+    stopBoard = liveBoard(overlay.querySelector('#hud-board'), esc, { ...BOARDS[k][1], title: BOARDS[k][0] });
+  };
+  overlay.querySelectorAll('.board-tabs button').forEach((b) => b.addEventListener('click', () => show(+b.dataset.k)));
+  show(0);
+  const close = () => { stopBoard(); overlay.hidden = true; removeEventListener('keydown', esc_); };
   const esc_ = (e) => { if (e.key === 'Escape') close(); };
   overlay.querySelector('.close').addEventListener('click', close);
   overlay.onclick = (e) => { if (e.target === overlay) close(); };
@@ -201,11 +213,11 @@ function eventPage(id, wanted) {
         <h1 class="display">${esc(ev.name)}</h1>
         <p>${esc(ev.blurb)}</p>
       </div>
-      <div class="panel register" id="play"></div>
+      <div class="play-col"><div class="panel register" id="play"></div><div id="board"></div></div>
     </section>`;
-  const play = app.querySelector('#play');
-  if (ev.kind === 'amq') return amq.intro(play, segment);
-  if (ev.kind === 'trivia') return trivia.intro(play, segment);
+  const play = app.querySelector('#play'), board = app.querySelector('#board');
+  if (ev.kind === 'amq') return amq.intro(play, segment, board);
+  if (ev.kind === 'trivia') return trivia.intro(play, segment, board);
   play.innerHTML = `<h2 class="display gold-text">Coming soon</h2><p class="sub">The ${SEGMENTS[segment]} side of ${esc(ev.name)} is being built.</p>`;
 }
 

@@ -186,3 +186,59 @@ body[data-screen="event"] main > .btn-ghost:first-child, body[data-screen="shiri
 @media (prefers-reduced-motion: reduce) {
   .home.intro .pop, .home.intro .m-right, .home.intro .m-left { animation: none; opacity: 1; transform: none; }
 }
+
+/* ---------- Sign-up, live leaderboard, rooms and the thank-you screen ---------- */
+.play-col { display: grid; gap: 16px; align-content: start; }
+.signup { display: grid; gap: 12px; margin: 16px 0 4px; }
+.signup .hint { margin: 0; font-size: 13px; }
+.who-line { margin: 12px 0 0; color: var(--ink-2); }
+.who-line b { color: var(--ink); font-weight: 600; }
+.link-btn { border: 0; background: none; padding: 0 0 0 4px; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.pts-row { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--ink-2); }
+.pts-row b { color: var(--ink); font-weight: 600; margin-right: 2px; }
+.mode-toggle, .board-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; margin: 0 0 16px; border-radius: 12px; background: var(--canvas); }
+.board-tabs { grid-auto-flow: row; grid-template-columns: 1fr 1fr; margin: 32px 0 12px; }
+.mode-toggle button, .board-tabs button { min-height: 40px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: 600 14px var(--f-ui); cursor: pointer; transition: background-color .15s var(--ease-out), color .15s var(--ease-out); }
+.mode-toggle button[aria-current], .board-tabs button[aria-current] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgb(29 43 42 / .08); }
+.room-actions { display: grid; gap: 12px; margin-top: 16px; }
+.room-actions .btn { width: 100%; }
+.join-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.join-row .code-input { min-height: 52px; letter-spacing: .2em !important; text-transform: uppercase; }
+.room-code { color: var(--accent); letter-spacing: .08em; }
+.room-players { list-style: none; display: grid; gap: 8px; margin: 16px 0; padding: 0; }
+.room-players li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 0 16px; border-radius: 12px; background: var(--canvas); }
+.room-players li.you { box-shadow: inset 0 0 0 1px var(--hair); background: #fff; }
+.room-players small, .live-board small { color: var(--ink-2); font-size: 12px; font-weight: 500; margin-left: 4px; }
+.room-players i { font-style: normal; font-size: 13px; color: var(--ink-2); }
+.room-players i.done { color: var(--good); }
+.quiz #room-strip .room-players { margin-bottom: 0; }
+.room-foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.room-foot .btn { width: auto; flex: 1; }
+.opt.picked { border-color: var(--ink); background: #fff; }
+
+.board-card { padding: 20px; }
+.board-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.board-head h2 { margin: 0; font-size: 18px; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+.live-board { list-style: none; display: grid; gap: 4px; margin: 0; padding: 0; }
+.live-board li { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 10px; }
+.live-board li:nth-child(odd) { background: var(--canvas); }
+.live-board li.you { box-shadow: inset 0 0 0 2px var(--accent-2); }
+.live-board .rank { color: var(--ink-2); font-size: 13px; }
+.live-board li:nth-child(-n+3) .rank { color: var(--accent); font-weight: 600; }
+.live-board .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-board .sc { font-weight: 600; }
+.live-board .empty { display: block; color: var(--ink-2); background: none !important; padding: 8px 0; }
+
+.thanks { display: grid; gap: 16px; padding-top: 24px; max-width: 560px; margin: 0 auto; }
+.thanks-card { position: relative; overflow: hidden; padding: 32px 24px 24px; text-align: center; display: grid; gap: 8px; justify-items: center; }
+.thanks-card .confetti { position: absolute; inset: 0 0 auto; height: 260px; pointer-events: none; }
+.thanks-card h1 { position: relative; margin: 0; font-size: clamp(28px, 8vw, 40px); line-height: 1.1; }
+.thanks-card .eyebrow-star { position: relative; }
+.final { position: relative; display: grid; gap: 0; margin: 12px 0 8px; }
+.final span { color: var(--ink-2); font-size: 14px; }
+.final b { font: 600 64px/1 var(--f-display); letter-spacing: -.02em; }
+.thanks-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.standings { width: 100%; margin-top: 16px; text-align: left; }
+@media (min-width: 720px) { .board-tabs { grid-template-columns: repeat(4, 1fr); } }
+.register h2, .thanks h1, .board-card h2 { color: var(--ink); }

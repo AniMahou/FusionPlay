@@ -3,6 +3,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Matcher } from '../server/shiritori/matcher.js';
 import { ShiritoriRooms } from '../server/shiritori/rooms.js';
+import { AmqRooms } from './amq-rooms.js';
+import { playerOf } from './players.js';
 
 const EVENT = { id: 'shiritori', time_limit: 20 };
 // Scores are not stored until registration exists, so the room code's database calls do nothing.
@@ -22,9 +24,47 @@ export class ShiritoriHub extends DurableObject {
   }
 
   async fetch(req) {
+    // Room requests run one at a time, so "who answered first" follows arrival even while one waits on the database.
+    if (new URL(req.url).pathname.startsWith('/api/amq/rooms')) {
+      const turn = (this.queue || Promise.resolve()).then(() => this.#music(req));
+      this.queue = turn.catch(() => {});
+      return turn;
+    }
     try { return await this.#handle(req); } catch (e) {
       if (!(e instanceof HttpError)) console.log(e.stack);
       return json({ error: e instanceof HttpError ? e.message : 'Something went wrong on the server.' }, e.status || 500);
+    }
+  }
+
+  // Music quiz PvP rooms (see amq-rooms.js). Players must be registered: the x-player header names them.
+  async #music(req) {
+    try {
+      this.music ||= new AmqRooms(this.env, this.ctx.storage);
+      const path = new URL(req.url).pathname.replace('/api/amq/rooms', '');
+      const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+      const player = await playerOf(req, this.env.DB);
+      if (!player) throw new HttpError(401, 'Register with your name and phone first.');
+      const rooms = this.music;
+      if (path === '' && req.method === 'POST') { const room = await rooms.create(player, body.segment); await rooms.save(room); return json(rooms.view(room, player)); }
+      const m = path.match(/^\/([A-Za-z]{5})(?:\/([a-z]+))?(?:\/(\d+))?$/);
+      if (!m) throw new HttpError(404, 'Not found.');
+      const room = await rooms.get(m[1]);
+      const before = `${room.phase}:${room.n}`;
+      await rooms.tick(room);
+      if (`${room.phase}:${room.n}` !== before) await rooms.save(room);
+      if (!m[2] && req.method === 'GET') return json(rooms.view(room, player));
+      if (m[2] === 'audio') return await rooms.audio(room, player, Number(m[3]), req);
+      if (req.method !== 'POST') throw new HttpError(404, 'Not found.');
+      if (m[2] === 'join') rooms.add(room, player);
+      else if (m[2] === 'start') await rooms.start(room, player);
+      else if (m[2] === 'answer') await rooms.answer(room, player, body.n, body.answerId ?? null);
+      else if (m[2] === 'leave') { rooms.leave(room, player); if (room.closed) await this.ctx.storage.delete(`amq:${room.code}`); else await rooms.save(room); return json({ left: true }); }
+      else throw new HttpError(404, 'Not found.');
+      await rooms.save(room);
+      return json(rooms.view(room, player));
+    } catch (e) {
+      if (!e.status) console.log(e.stack);
+      return json({ error: e.status ? e.message : 'Something went wrong on the server.' }, e.status || 500);
     }
   }
 

@@ -18,3 +18,4 @@ rulebook/img/
 rulebook/*.pdf
 .wrangler/
 *.log
+.dev.vars
