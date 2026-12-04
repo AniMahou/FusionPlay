@@ -134,9 +134,7 @@ async function route() {
 }
 
 /* ---------- 1. Home: the stall's events ---------- */
-// Letters of the headline, each in its own span so they can rise one by one.
-const letters = (text, from = 0) => [...text].map((c, k) => (c === ' ' ? ' ' : `<span class="ch" aria-hidden="true" style="--i:${from + k}">${esc(c)}</span>`)).join('');
-let introShown = false;   // the full entrance plays when the site opens, not every time someone comes back home
+let introShown = false;   // the entrance plays when the site opens, not every time someone comes back home
 
 function home() {
   const introNow = !introShown && !reduce.matches;
@@ -145,15 +143,15 @@ function home() {
   app.innerHTML = `
     <section class="home screen${introNow ? ' intro' : ''}">
       <div class="home-title">
-        <p class="kicker pop" style="--d:1.6s">Fusion Play 2.0 · AniMahou stall</p>
-        <h1 class="display" aria-label="Play, guess and win.">${letters('Play, guess')}<br>${letters('and win.', 11)}</h1>
-        <p class="pop" style="--d:1.75s">Five quick games for anime and Genshin fans. Free to play, right from your phone.</p>
+        <p class="kicker pop" style="--d:0s">Fusion Play 2.0 · AniMahou stall</p>
+        <h1 class="display pop" style="--d:.05s">Play, guess<br>and win</h1>
+        <p class="pop" style="--d:.1s">Five quick games for anime and Genshin fans. Free to play, right from your phone.</p>
       </div>
       <img class="mascot m-left" src="/media/home/mascot-anime.webp" alt="" aria-hidden="true">
       <img class="mascot m-right" src="/media/home/mascot-genshin.webp" alt="" aria-hidden="true">
       <div class="events five">
         ${events.map((e, i) => { const t = themed(e).theme; return `
-          <button class="event" data-id="${e.id}" style="--e1:${t.tint[0]};--e2:${t.tint[1]};--d:${600 + i * 90}ms">
+          <button class="event" data-id="${e.id}" style="--e1:${t.tint[0]};--e2:${t.tint[1]};--d:${80 + i * 40}ms">
             <span class="art" data-bg="${esc(t.bg)}">${sceneThumb(t.scene)}</span>
             <video class="preview" muted loop playsinline preload="none" data-src="${esc(t.video)}"></video>
             <svg class="seal"><use href="#i-${(ART[e.kind] || ART.trivia).icon}"/></svg>
@@ -164,11 +162,8 @@ function home() {
       <div class="home-foot"><span class="tap-hint">Tap an event to enter</span><span class="ver">Stall 14, Hall B &nbsp; Ver. 1.1 ${/^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname) ? '&nbsp; <a class="admin-link" href="/admin.html">Admin</a>' : ''}</span></div>
     </section>`;
   if (introNow) {
-    // The cards follow the headline one at a time; the character overlay leaves once it has played.
-    app.querySelectorAll('.event, .home-foot').forEach((el, k) => { el.classList.add('pop'); el.style.setProperty('--d', `${1.9 + k * 0.09}s`); });
-    const hero = Object.assign(document.createElement('div'), { className: 'intro-hero', innerHTML: '<img src="/media/home/mascot-genshin.webp" alt="">' });
-    document.body.appendChild(hero);
-    setTimeout(() => hero.remove(), 1800);
+    // The cards follow the headline with a small stagger.
+    app.querySelectorAll('.event, .home-foot').forEach((el, k) => { el.classList.add('pop'); el.style.setProperty('--d', `${0.15 + k * 0.04}s`); });
     introShown = true;
   }
   app.querySelectorAll('.art').forEach((a) => preload(a.dataset.bg, (src) => { a.style.backgroundImage = `linear-gradient(transparent, transparent), url("${src}")`; a.classList.add('has-img'); }));

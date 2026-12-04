@@ -203,7 +203,7 @@ export function createShiritori(ctx) {
         <b>${esc(p.name)}${p.id === r.you.id ? ' <small>(you)</small>' : ''}</b><span>${p.alive ? `${p.words} ${p.words === 1 ? 'word' : 'words'}` : 'Out'}</span></li>`).join('');
       $('#letter').textContent = r.letter.toUpperCase();
       $('.shiri-core').style.setProperty('--seat', colour(r.turnId));
-      $('#turn').innerHTML = !meAlive ? `You're out. Watching <b>${esc(nameOf(r.turnId))}</b>.` : mine ? '<b>Your turn!</b>' : `<b>${esc(nameOf(r.turnId))}</b>'s turn`;
+      $('#turn').innerHTML = !meAlive ? `You're out. Watching <b>${esc(nameOf(r.turnId))}</b>.` : mine ? '<b>Your turn</b>' : `<b>${esc(nameOf(r.turnId))}</b>'s turn`;
       const input = $('#answer'), btn = $('#playbtn');
       input.disabled = btn.disabled = !mine;
       input.placeholder = mine ? `A character or anime starting with ${r.letter.toUpperCase()}` : `Waiting for ${nameOf(r.turnId)}…`;
@@ -267,7 +267,7 @@ export function createShiritori(ctx) {
         <section class="panel result screen">
           <span class="eyebrow-star">${icon('star')} ${esc(r.reason || 'Game over')}</span>
           <p class="score gold-text">${esc(winner?.name || 'No winner')}</p>
-          <h1 class="display">${winner?.id === r.you.id ? 'You win!' : 'wins the room'}</h1>
+          <h1 class="display">${winner?.id === r.you.id ? 'You win' : 'wins the room'}</h1>
           <ol class="shiri-rank">${ranked.map((p, i) => `<li><span class="rank">${i + 1}</span><b>${esc(p.name)}</b><span>${p.words} ${p.words === 1 ? 'word' : 'words'}</span><b>${p.score}</b></li>`).join('')}</ol>
           <p class="muted">Chain length: ${r.chain.length}. Scores are on today's leaderboard.</p>
           <div class="form-foot" style="gap:12px"><a class="btn btn-ghost" href="#/">Back to events</a><a class="btn" href="#/event/${ev.id}">New room</a></div>
