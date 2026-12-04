@@ -18,6 +18,11 @@ execFileSync('npx', ['vite', 'build'], { stdio: 'inherit' });
 // Videos stay out (too heavy for phones on venue Wi-Fi), as does the admin, which needs the local server.
 cpSync('dist', SITE, { recursive: true, filter: (p) => !/\.mp4$/.test(p) && !/admin/.test(p) && !(/\/media\/.*\.mp3$/.test(p) && !/shiritori\.mp3$/.test(p)) });
 
+// Pictures and wallpapers are kept out of git (public/media). Deploying without them blanks the live site, so stop.
+if (!existsSync(`${SITE}/media/anime/opening.jpg`) || !existsSync(`${SITE}/media/hoyoverse/liyue.jpg`)) {
+  throw new Error('public/media is missing on this computer (it is not in git). Copy it from the stall laptop before deploying, or the live site loses its pictures.');
+}
+
 const anime = animeList();
 writeFileSync(`${SITE}/data/anime.json`, JSON.stringify(anime.map((a) => [a.id, a.title, a.alt])));
 cpSync('server/seed/shiritori.json', `${SITE}/data/shiritori.json`);
