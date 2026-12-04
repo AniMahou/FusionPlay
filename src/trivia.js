@@ -81,7 +81,7 @@ export function createTrivia({ app, esc, icon, stopMusic, setCleanup }) {
         $('#skip').disabled = true;
         if (choice !== null) opts[choice].classList.add('picked');
         let r;
-        try { r = await call(`/games/${game.id}/answer`, { n, choice }); }
+        try { r = await call(`/games/${game.id}/answer`, { n, choice, timeUp: why === 'time' }); }
         catch (ex) {
           if (ex.status === 409) { verdict.className = 'verdict'; verdict.textContent = 'Time up'; r = { done: n + 1 >= q.total }; }
           else { sent = false; opts.forEach((b) => { b.disabled = false; }); $('#skip').disabled = false; verdict.className = 'verdict bad'; verdict.textContent = `${ex.message} Pick again.`; return; }

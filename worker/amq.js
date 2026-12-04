@@ -81,7 +81,7 @@ export async function amq(req, env, path) {
   if (!game.started_at) return fail(409, 'The song has not started yet.');
   const msTaken = Date.now() - game.started_at, given = body.answerId ?? null;
   let outcome = 'skip', points = 0;
-  if (msTaken / 1000 > RULES.listen + GRACE) outcome = 'timeout';
+  if (msTaken / 1000 > RULES.listen + GRACE || (given === null && body.timeUp)) outcome = 'timeout';
   else if (given !== null) {
     const right = await isRight(db, game.segment, track, given);
     if (right === null) return fail(400, 'Pick an anime from the list.');

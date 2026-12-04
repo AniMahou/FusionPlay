@@ -102,7 +102,7 @@ export class AmqRooms {
     if (log.length) await db.batch(log);
   }
 
-  async answer(room, player, n, given) {
+  async answer(room, player, n, given, timeUp = false) {
     if (room.phase !== 'play' || n !== room.n) throw err(409, 'That song is already over.');
     const me = room.players.get(player.id);
     if (!me || me.left) throw err(403, "You're not in this room.");
@@ -111,7 +111,7 @@ export class AmqRooms {
     if (ms < 0) throw err(409, 'The song has not started yet.');
     const db = this.env.DB, track = await this.track(room);
     let outcome = 'skip', points = 0;
-    if (ms / 1000 > PVP.listen + GRACE) outcome = 'timeout';
+    if (ms / 1000 > PVP.listen + GRACE || ((given === null || given === undefined || given === '') && timeUp)) outcome = 'timeout';
     else if (given !== null && given !== undefined && given !== '') {
       const right = await isRight(db, room.segment, track, given);
       if (right === null) throw err(400, 'Pick an anime from the list.');

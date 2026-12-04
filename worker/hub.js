@@ -57,7 +57,7 @@ export class ShiritoriHub extends DurableObject {
       if (req.method !== 'POST') throw new HttpError(404, 'Not found.');
       if (m[2] === 'join') rooms.add(room, player);
       else if (m[2] === 'start') await rooms.start(room, player);
-      else if (m[2] === 'answer') await rooms.answer(room, player, body.n, body.answerId ?? null);
+      else if (m[2] === 'answer') await rooms.answer(room, player, body.n, body.answerId ?? null, !!body.timeUp);
       else if (m[2] === 'leave') { rooms.leave(room, player); if (room.closed) await this.ctx.storage.delete(`amq:${room.code}`); else await rooms.save(room); return json({ left: true }); }
       else throw new HttpError(404, 'Not found.');
       await rooms.save(room);

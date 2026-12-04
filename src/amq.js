@@ -150,7 +150,7 @@ export function createAmq({ app, esc, icon, stopMusic, setCleanup }) {
         if (sent || !started) return;
         sent = true; clearInterval(timer); audio.pause(); ui.lock();
         let r;
-        try { r = await call(`/games/${game.id}/answer`, { n, answerId: id }); }
+        try { r = await call(`/games/${game.id}/answer`, { n, answerId: id, timeUp: why === 'time' }); }
         catch (ex) {
           if (ex.status === 409) r = { done: n + 1 >= game.total };
           else { sent = false; ui.unlock(); ui.say(`${ex.message} Try again.`, true); return; }
@@ -185,9 +185,10 @@ export function createAmq({ app, esc, icon, stopMusic, setCleanup }) {
         clearInterval(timer); timer = setInterval(tick, 100); tick();
       }
       audio.onerror = () => broken('This song could not be played. Tell the stall host.');
-      audio.oncanplay = () => { audio.oncanplay = null; begin(); };
+      audio.oncanplay = null;
       audio.src = `/api/amq/games/${game.id}/audio/${n}`;
-      audio.load();
+      // play() loads the song itself; iPhones may not load it any earlier, so the clock starts once it plays.
+      begin();
     }
     round(0);
   }
@@ -244,7 +245,7 @@ export function createAmq({ app, esc, icon, stopMusic, setCleanup }) {
     async function send(n, id, why) {
       if (sent) return;
       sent = true; ui.lock(); audio.pause();
-      try { show(await call(`/rooms/${code}/answer`, { n, answerId: id })); ui.say(id === null ? (why === 'time' ? 'Time up' : 'Skipped') : 'Answer saved. Waiting for the others'); }
+      try { show(await call(`/rooms/${code}/answer`, { n, answerId: id, timeUp: why === 'time' })); ui.say(id === null ? (why === 'time' ? 'Time up' : 'Skipped') : 'Answer saved. Waiting for the others'); }
       catch (ex) { if (ex.status === 409) { ui.say('Time up'); return; } sent = false; ui.unlock(); ui.say(`${ex.message} Try again.`, true); }
     }
 
@@ -255,7 +256,7 @@ export function createAmq({ app, esc, icon, stopMusic, setCleanup }) {
       const left = Math.max(0, view.listen - t);
       // The answer box opens on time even if this phone has not loaded or allowed the sound yet.
       if (!sent && openedN !== view.n) { openedN = view.n; ui.open(); }
-      if (!sent && audio.paused && !trying && left > 0 && audio.readyState >= 2) {
+      if (!sent && audio.paused && !trying && left > 0) {
         trying = true;
         audio.currentTime = Math.min(t, 29);
         audio.play().then(() => { trying = false; }).catch(() => { ui.say('Tap here to hear the song', true); app.addEventListener('pointerdown', () => { audio.currentTime = Math.min((performance.now() - offset) / 1000, 29); audio.play().catch(() => {}).finally(() => { trying = false; }); }, { once: true }); });

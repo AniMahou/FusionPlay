@@ -22,7 +22,7 @@ Written 4 December 2026. Read this first, then `docs/STALL_PLAN.md` (event rules
 | Offline backup | stall laptop, `npm run preview` (Express + SQLite, `server/`) |
 | Local development | `npm run dev` (Vite on port 5173, API runs inside it). Launch config: `.claude/launch.json`, name `animahou` |
 
-Online, the admin, saved scores and registration are not available. They exist only on the local server.
+Online (branch `unslop-polish`, once deployed): registration, live leaderboards, answer times and the staff page `/staff.html`. The old admin (`/admin.html`) exists only on the local server.
 
 ## 3. Deployment and git rules
 
@@ -127,16 +127,26 @@ Both live in `.claude/skills/` (gitignored, so a new clone will not have them):
 - **impeccable** (v4.13.1, Apache 2.0). Its helper launcher downloads a program from GitHub releases on first use. **Not run yet: needs the user's OK.**
 - **unslop** (CC BY 4.0, Damir Sokolovsky). Its screenshot and video scripts need Playwright and ffmpeg; not run.
 
-## 7. Open work, in order
+## 7. State on 4 December 2026 (evening) and open work
 
-1. Get approval, then deploy the new design and commit and push it (code only, no media).
-2. Test a full music quiz, Shiritori and Trivia game on a phone over mobile data.
-3. Trivia: load the real wrong options.
-4. Decide Bingo and Link the Meme rules, gather their content, and build them (or leave "Coming soon").
-5. Confirm the five left-out songs.
-6. Registration, saved scores and leaderboard are not built for the online site.
-7. Staff: the Archons' Gambit finals are the same day; decide who runs the stall.
-8. Back up `Anime Music.zip`, `server/amq/data/` and `public/media`.
+Branch `unslop-polish` (pushed, not merged, **not deployed**) holds, on top of `main`:
+1. the light design (`a958359`), 2. the unslop polish (`05c515b`), 3. registration, live leaderboard, answer times, Trivia and music quiz changes, music quiz rooms and the staff page (`e680065` and later). The rules are in `docs/STALL_PLAN.md`.
+It is checked out in the worktree `.claude/worktrees/unslop`. Local test: launch configs `unslop-worker` (wrangler dev, port 8787) and `animahou-unslop` (Vite with `CLOUD=1`, port 5174).
+
+Deploying it needs, in order (each with the user's OK):
+1. `wrangler d1 migrations apply animahou-stall --remote` (0003: players, answers, results).
+2. `wrangler secret put ADMIN_PASSWORD` (staff page password; never print it).
+3. `node scripts/build-cloud.mjs`, then check `cloud/site/trivia-img` (119 files), the clip count and 139 trivia rows in `cloud/seed.sql`. Do not run the remote seed: songs and questions did not change.
+4. `wrangler deploy`, then register, play one Trivia question, open `/staff.html`.
+
+Open:
+1. Deploy (above) and test a solo game and a two-phone room on real phones, ideally an iPhone (sound start is untested on iOS).
+2. Trivia: load the real wrong options.
+3. Bingo and Link the Meme: rules and content, or leave "Coming soon".
+4. Shiritori answer times are not recorded (its rooms do not store scores).
+5. No Genshin songs; confirm the five left-out songs.
+6. The laptop backup (`npm run preview`) does not have registration, rooms or the new rules.
+7. Staff during the Archons' Gambit finals; back up `Anime Music.zip`, `server/amq/data/`, `public/media`.
 
 ## 8. Archons' Gambit (separate repo, for reference)
 

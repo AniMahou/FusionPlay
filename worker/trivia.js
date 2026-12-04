@@ -56,7 +56,8 @@ export async function trivia(req, env, path) {
   if (!game.started_at) return fail(409, 'The question has not started yet.');
   const msTaken = Date.now() - game.started_at;
   const choice = Number.isInteger(body.choice) && body.choice >= 0 && body.choice < 4 ? body.choice : null;
-  const { outcome, points } = grade(choice, item.order.indexOf(0), msTaken / 1000);
+  let { outcome, points } = grade(choice, item.order.indexOf(0), msTaken / 1000);
+  if (outcome === 'skip' && body.timeUp) outcome = 'timeout';   // the clock ran out on the phone
   const timed = outcome === 'right' || outcome === 'wrong', ms = timed ? msTaken : null;
   // One answer per question, even if two requests arrive together.
   const done = await db.prepare('UPDATE trivia_games SET at = at + 1, started_at = 0, score = score + ?, right_n = right_n + ?, answered = answered + ?, time_ms = time_ms + ? WHERE id = ? AND at = ?')
