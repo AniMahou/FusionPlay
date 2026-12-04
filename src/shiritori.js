@@ -33,7 +33,7 @@ export function createShiritori(ctx) {
   function setup(ev, presetCode = '') {
     theme(ev);
     app.innerHTML = `
-      <a class="btn btn-ghost btn-sm screen" href="#/"><span class="badge">${icon('back')}</span>All events</a>
+      <a class="btn btn-ghost btn-sm screen" href="#/">All events</a>
       <section class="event-page shiri-setup screen">
         <div class="event-intro">
           <span class="eyebrow-star">${icon('wish')} Multiplayer word chain</span>
@@ -49,10 +49,10 @@ export function createShiritori(ctx) {
             <div class="field"><label for="s-contact">Email or phone</label><input id="s-contact" autocomplete="off" placeholder="hana@example.com"><p class="hint">Only used to reach prize winners.</p></div>
             <div class="shiri-join">
               <div class="field"><label for="s-code">Room code</label><input id="s-code" autocomplete="off" maxlength="5" placeholder="ABCDE" value="${esc(presetCode)}" class="code-input"></div>
-              <button class="btn" type="submit" data-act="join"><span class="badge">${icon('play')}</span>Join room</button>
+              <button class="btn" type="submit" data-act="join">Join room</button>
             </div>
             ${presetCode ? '' : `<div class="shiri-or"><span>or</span></div>
-            <button class="btn btn-ghost shiri-create" type="button" data-act="create"><span class="badge">${icon('wish')}</span>Create a new room</button>`}
+            <button class="btn btn-ghost shiri-create" type="button" data-act="create">Create a new room</button>`}
             <p class="hint err" id="form-error" hidden></p>
           </form>
         </div>
@@ -108,7 +108,7 @@ export function createShiritori(ctx) {
       if (r.status === 'playing') { startClock(); setMusic(GAME_TRACK.src, GAME_TRACK.label); } else stopMusic();
     }
     const gone = (m) => `<section class="panel result screen"><h1 class="display">This room has closed</h1><p class="muted">${esc(m)}</p>
-      <a class="btn" href="#/event/${ev.id}"><span class="badge">${icon('wish')}</span>Back to Shiritori</a></section>`;
+      <a class="btn" href="#/event/${ev.id}">Back to Shiritori</a></section>`;
     async function send(action, body = {}) {
       if (busy) return null; busy = true;
       try { const res = await call('POST', `/api/shiritori/rooms/${code}/${action}`, body, token); apply(res.room); return res.result; }
@@ -125,7 +125,7 @@ export function createShiritori(ctx) {
             <span class="muted">Room code</span>
             <p class="shiri-code" aria-label="Room code ${code.split('').join(' ')}">${esc(code)}</p>
             <p class="muted shiri-share">Others join at <b>${esc(location.host)}</b> → Anime → Anime Shiritori, with this code.</p>
-            <button class="btn btn-ghost btn-sm" id="copy" type="button"><span class="badge">${icon('scroll')}</span>Copy invite link</button>
+            <button class="btn btn-ghost btn-sm" id="copy" type="button">Copy invite link</button>
           </div>
           <div class="panel shiri-roster">
             <h2 class="display gold-text">Players</h2>
@@ -150,11 +150,11 @@ export function createShiritori(ctx) {
       const box = $('#lobby-actions');
       if (host) {
         const why = r.players.length < 2 ? 'Waiting for at least one more player to join.' : waiting ? `Waiting for ${waiting} ${waiting === 1 ? 'player' : 'players'} to get ready.` : 'Everyone is ready.';
-        box.innerHTML = `<p class="muted">${why}</p><button class="btn" id="start" type="button" ${r.canStart ? '' : 'disabled'}><span class="badge">${icon('play')}</span>Start the game</button>`;
+        box.innerHTML = `<p class="muted">${why}</p><button class="btn" id="start" type="button" ${r.canStart ? '' : 'disabled'}>Start the game</button>`;
         $('#start').addEventListener('click', () => send('start'));
       } else {
         box.innerHTML = `<p class="muted">${me.ready ? 'Waiting for the host to start.' : 'Press Ready when you are set.'}</p>
-          <button class="btn${me.ready ? ' btn-ghost' : ''}" id="ready" type="button"><span class="badge">${icon(me.ready ? 'close' : 'star')}</span>${me.ready ? 'Not ready' : "I'm ready"}</button>`;
+          <button class="btn${me.ready ? ' btn-ghost' : ''}" id="ready" type="button">${me.ready ? 'Not ready' : "I'm ready"}</button>`;
         $('#ready').addEventListener('click', () => send('ready', { ready: !me.ready }));
       }
     }
@@ -171,7 +171,7 @@ export function createShiritori(ctx) {
             <form class="shiri-input" novalidate>
               <label class="sr-only" for="answer">Your answer</label>
               <input id="answer" autocomplete="off" spellcheck="false" maxlength="80">
-              <button class="btn" type="submit" id="playbtn"><span class="badge">${icon('play')}</span>Play</button>
+              <button class="btn" type="submit" id="playbtn">Play</button>
             </form>
             <p class="shiri-msg" id="msg" aria-live="polite"></p>
             <div class="shiri-choose" id="choose" hidden></div>
@@ -241,7 +241,7 @@ export function createShiritori(ctx) {
         <div class="field"><label for="host-answer">Answer</label><input id="host-answer" maxlength="80" value="${esc(lastTyped)}"></div>
         <div class="field"><label for="host-pin">Host PIN</label><input id="host-pin" type="password" inputmode="numeric" autocomplete="off"></div>
         <p class="hint err" id="host-err" hidden></p>
-        <div class="form-foot" style="gap:12px"><button class="btn btn-ghost" id="host-no" type="button">Reject</button><button class="btn" id="host-yes" type="button"><span class="badge">${icon('star')}</span>Accept</button></div>
+        <div class="form-foot" style="gap:12px"><button class="btn btn-ghost" id="host-no" type="button">Reject</button><button class="btn" id="host-yes" type="button">Accept</button></div>
       </div>`;
       o.hidden = false; o.querySelector('#host-pin').focus();
       const decide = async (accept) => {
@@ -270,7 +270,7 @@ export function createShiritori(ctx) {
           <h1 class="display">${winner?.id === r.you.id ? 'You win!' : 'wins the room'}</h1>
           <ol class="shiri-rank">${ranked.map((p, i) => `<li><span class="rank">${i + 1}</span><b>${esc(p.name)}</b><span>${p.words} ${p.words === 1 ? 'word' : 'words'}</span><b>${p.score}</b></li>`).join('')}</ol>
           <p class="muted">Chain length: ${r.chain.length}. Scores are on today's leaderboard.</p>
-          <div class="form-foot" style="gap:12px"><a class="btn btn-ghost" href="#/">Back to events</a><a class="btn" href="#/event/${ev.id}"><span class="badge">${icon('wish')}</span>New room</a></div>
+          <div class="form-foot" style="gap:12px"><a class="btn btn-ghost" href="#/">Back to events</a><a class="btn" href="#/event/${ev.id}">New room</a></div>
         </section>`;
     }
 

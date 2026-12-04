@@ -26,7 +26,7 @@ export function createAmq({ app, esc, icon, stopMusic, setCleanup }) {
         <li>${icon('star')} ${count ? `${Math.min(rules.rounds, count)} songs a game` : 'No songs added yet'}</li>
       </ul>
       <p class="hint err" id="amq-error" hidden></p>
-      <div class="form-foot"><button class="btn" id="amq-go" ${count ? '' : 'disabled'}><span class="badge">${icon('play')}</span>${count ? 'Start' : 'Songs coming soon'}</button></div>`;
+      <div class="form-foot"><button class="btn" id="amq-go" ${count ? '' : 'disabled'}>${count ? 'Start' : 'Songs coming soon'}</button></div>`;
     host.querySelector('#amq-go').addEventListener('click', async (e) => {
       const btn = e.currentTarget; btn.disabled = true;
       try { await play(segment, rules); } catch (ex) { btn.disabled = false; const p = host.querySelector('#amq-error'); p.textContent = ex.message; p.hidden = false; }
@@ -74,7 +74,7 @@ export function createAmq({ app, esc, icon, stopMusic, setCleanup }) {
               <input id="guess" role="combobox" aria-expanded="false" aria-controls="list" aria-autocomplete="list" placeholder="Type the ${segment === 'anime' ? 'anime' : 'answer'} name" autocomplete="off" spellcheck="false" disabled>
               <ul id="list" role="listbox" hidden></ul>
             </div>
-            <button class="btn" type="submit" id="send" disabled><span class="badge">${icon('wish')}</span>Answer</button>
+            <button class="btn" type="submit" id="send" disabled>Answer</button>
           </form>
           <div class="quiz-foot"><p class="verdict" aria-live="polite"></p><span id="next-slot"></span></div>
         </section>`;
@@ -111,14 +111,14 @@ export function createAmq({ app, esc, icon, stopMusic, setCleanup }) {
         verdict.className = `verdict ${r.outcome === 'right' ? 'good' : 'bad'}`;
         const head = r.outcome === 'right' ? `Correct, +${r.points}` : r.outcome === 'wrong' ? `Wrong, ${r.points}` : 'No answer, 0';
         verdict.innerHTML = `${esc(head)}<small>${esc(r.answer)}</small>`;
-        $('#next-slot').innerHTML = `<button class="btn btn-sm" id="next"><span class="badge">${icon(r.done ? 'trophy' : 'play')}</span>${r.done ? 'See score' : 'Next song'}</button>`;
+        $('#next-slot').innerHTML = `<button class="btn btn-sm" id="next">${r.done ? 'See score' : 'Next song'}</button>`;
         $('#next').addEventListener('click', () => (r.done ? result() : round(n + 1)));
         $('#next').focus();
       }
 
       const broken = (msg) => {
         verdict.className = 'verdict bad'; verdict.textContent = msg;
-        $('#next-slot').innerHTML = `<button class="btn btn-sm" id="retry"><span class="badge">${icon('play')}</span>Try again</button>`;
+        $('#next-slot').innerHTML = `<button class="btn btn-sm" id="retry">Try again</button>`;
         $('#retry').addEventListener('click', () => round(n));
       };
       async function begin() {
@@ -157,7 +157,7 @@ export function createAmq({ app, esc, icon, stopMusic, setCleanup }) {
           <h1 class="display">${score > 0 ? 'Well played' : 'Good try'}</h1>
           <p class="muted">${game.total} songs, best possible ${game.total * rules.fast}.</p>
           <hr class="rule" style="width:100%">
-          <div class="form-foot" style="gap:12px"><a class="btn btn-ghost" href="#/">All events</a><button class="btn" id="again"><span class="badge">${icon('wish')}</span>Next player</button></div>
+          <div class="form-foot" style="gap:12px"><a class="btn btn-ghost" href="#/">All events</a><button class="btn" id="again">Next player</button></div>
         </section>`;
       app.querySelector('#again').addEventListener('click', () => { dispatchEvent(new HashChangeEvent('hashchange')); });
     }

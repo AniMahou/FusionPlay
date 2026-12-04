@@ -1,4 +1,3 @@
-import lottie from 'lottie-web/build/player/lottie_light';
 import { mountScene, sceneThumb } from './scenes.js';
 import { createAmq } from './amq.js';
 import { createShiritori } from './shiritori.js';
@@ -135,17 +134,23 @@ async function route() {
 }
 
 /* ---------- 1. Home: the stall's events ---------- */
+// Letters of the headline, each in its own span so they can rise one by one.
+const letters = (text, from = 0) => [...text].map((c, k) => (c === ' ' ? ' ' : `<span class="ch" aria-hidden="true" style="--i:${from + k}">${esc(c)}</span>`)).join('');
+let introShown = false;   // the full entrance plays when the site opens, not every time someone comes back home
+
 function home() {
+  const introNow = !introShown && !reduce.matches;
   setTheme(HOME_THEME);
   stopMusic();
-  const title = 'AniMahou'.split('').map((c, i) => `<span class="letter gold-text" style="--i:${i}">${c}</span>`).join('');
   app.innerHTML = `
-    <section class="home screen">
-      <div class="emblem-wrap"><div class="emblem" id="emblem" role="img" aria-label="AniMahou emblem. Click it."></div></div>
+    <section class="home screen${introNow ? ' intro' : ''}">
       <div class="home-title">
-        <h1 class="display" aria-label="AniMahou">${title}</h1>
-        <p>Choose your trial</p>
+        <p class="kicker pop" style="--d:1.6s">Fusion Play 2.0 · AniMahou stall</p>
+        <h1 class="display" aria-label="Play, guess and win.">${letters('Play, guess')}<br>${letters('and win.', 11)}</h1>
+        <p class="pop" style="--d:1.75s">Five quick games for anime and Genshin fans. Free to play, right from your phone.</p>
       </div>
+      <img class="mascot m-left" src="/media/home/mascot-anime.webp" alt="" aria-hidden="true">
+      <img class="mascot m-right" src="/media/home/mascot-genshin.webp" alt="" aria-hidden="true">
       <div class="events five">
         ${events.map((e, i) => { const t = themed(e).theme; return `
           <button class="event" data-id="${e.id}" style="--e1:${t.tint[0]};--e2:${t.tint[1]};--d:${600 + i * 90}ms">
@@ -158,6 +163,14 @@ function home() {
       </div>
       <div class="home-foot"><span class="tap-hint">Tap an event to enter</span><span class="ver">Stall 14, Hall B &nbsp; Ver. 1.1 ${/^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname) ? '&nbsp; <a class="admin-link" href="/admin.html">Admin</a>' : ''}</span></div>
     </section>`;
+  if (introNow) {
+    // The cards follow the headline one at a time; the character overlay leaves once it has played.
+    app.querySelectorAll('.event, .home-foot').forEach((el, k) => { el.classList.add('pop'); el.style.setProperty('--d', `${1.9 + k * 0.09}s`); });
+    const hero = Object.assign(document.createElement('div'), { className: 'intro-hero', innerHTML: '<img src="/media/home/mascot-genshin.webp" alt="">' });
+    document.body.appendChild(hero);
+    setTimeout(() => hero.remove(), 1800);
+    introShown = true;
+  }
   app.querySelectorAll('.art').forEach((a) => preload(a.dataset.bg, (src) => { a.style.backgroundImage = `linear-gradient(transparent, transparent), url("${src}")`; a.classList.add('has-img'); }));
   app.querySelectorAll('.event').forEach((b) => b.addEventListener('click', () => { location.hash = `#/event/${b.dataset.id}`; }));
   // A muted preview of the event's wallpaper plays while the card is hovered or focused.
@@ -168,29 +181,6 @@ function home() {
     card.addEventListener('pointerenter', start); card.addEventListener('focus', start);
     card.addEventListener('pointerleave', end); card.addEventListener('blur', end);
   });
-  mountEmblem(app.querySelector('#emblem'));
-}
-
-function mountEmblem(el) {
-  let anim;
-  fetch('/lottie/emblem.json').then((r) => r.json()).then((data) => {
-    anim = lottie.loadAnimation({ container: el, renderer: 'svg', loop: true, autoplay: !reduce.matches, animationData: data });
-    if (reduce.matches) anim.goToAndStop(60, true);
-  });
-  // Interactive: tilts toward the pointer, spins up on hover, bursts on click.
-  let speed = 1, target = 1, raf = 0;
-  const loop = () => { speed += (target - speed) * .06; anim?.setSpeed(speed); target += (1 - target) * .02; raf = requestAnimationFrame(loop); };
-  const onMove = (e) => {
-    const r = el.getBoundingClientRect(), dx = (e.clientX - (r.left + r.width / 2)) / innerWidth, dy = (e.clientY - (r.top + r.height / 2)) / innerHeight;
-    el.style.transform = `rotateY(${dx * 30}deg) rotateX(${-dy * 30}deg)`;
-  };
-  if (!reduce.matches) {
-    raf = requestAnimationFrame(loop);
-    addEventListener('pointermove', onMove);
-    el.addEventListener('pointerenter', () => { target = 2.2; });
-    el.addEventListener('click', () => { target = 6; el.animate([{ scale: 1 }, { scale: 1.12 }, { scale: 1 }], { duration: 500, easing: 'cubic-bezier(.2,.7,.2,1)' }); });
-  }
-  cleanup = () => { cancelAnimationFrame(raf); removeEventListener('pointermove', onMove); anim?.destroy(); };
 }
 
 /* ---------- 2. One page per event, with the Anime / Genshin switch ---------- */
@@ -208,7 +198,7 @@ function eventPage(id, wanted) {
   setTheme(ev.theme);
   stopMusic();
   app.innerHTML = `
-    <a class="btn btn-ghost btn-sm screen" href="#/"><span class="badge">${icon('back')}</span>All events</a>
+    <a class="btn btn-ghost btn-sm screen" href="#/">All events</a>
     ${toggle(id, segment, sides)}
     <section class="event-page screen">
       <div class="event-intro">
@@ -241,7 +231,7 @@ function shiritoriBoard(eventId) {
 function missing() {
   setTheme(HOME_THEME);
   app.innerHTML = `<section class="panel result screen"><h1 class="display gold-text">This page could not be found</h1>
-    <p class="muted">The link may be out of date.</p><a class="btn" href="#/"><span class="badge">${icon('back')}</span>Back to the start</a></section>`;
+    <p class="muted">The link may be out of date.</p><a class="btn" href="#/">Back to the start</a></section>`;
 }
 
 addEventListener('hashchange', route);

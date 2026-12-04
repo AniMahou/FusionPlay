@@ -25,7 +25,7 @@ export function createTrivia({ app, esc, icon, stopMusic, setCleanup }) {
         <li>${icon('star')} Right: +${rules.right}. Wrong: ${rules.wrong}. No answer: 0</li>
       </ul>
       <p class="hint err" id="tv-error" hidden></p>
-      <div class="form-foot"><button class="btn" id="tv-go" ${count ? '' : 'disabled'}><span class="badge">${icon('play')}</span>${count ? 'Start' : 'Questions coming soon'}</button></div>`;
+      <div class="form-foot"><button class="btn" id="tv-go" ${count ? '' : 'disabled'}>${count ? 'Start' : 'Questions coming soon'}</button></div>`;
     host.querySelector('#tv-go').addEventListener('click', async (e) => {
       const btn = e.currentTarget; btn.disabled = true;
       try { await play(segment, rules); } catch (ex) { btn.disabled = false; const p = host.querySelector('#tv-error'); p.textContent = ex.message; p.hidden = false; }
@@ -85,7 +85,7 @@ export function createTrivia({ app, esc, icon, stopMusic, setCleanup }) {
         verdict.className = `verdict ${r.outcome === 'right' ? 'good' : 'bad'}`;
         verdict.textContent = r.outcome === 'right' ? `Correct, +${r.points}` : r.outcome === 'wrong' ? `Wrong, ${r.points}` : 'Time up, 0';
         if (!r.done) upcoming = fetchQuestion(n + 1);
-        $('#next-slot').innerHTML = `<button class="btn btn-sm" id="next"><span class="badge">${icon(r.done ? 'trophy' : 'play')}</span>${r.done ? 'See score' : 'Next question'}</button>`;
+        $('#next-slot').innerHTML = `<button class="btn btn-sm" id="next">${r.done ? 'See score' : 'Next question'}</button>`;
         $('#next').addEventListener('click', () => (r.done ? result(q.total) : round(n + 1, upcoming)));
         $('#next').focus();
       }
@@ -117,7 +117,7 @@ export function createTrivia({ app, esc, icon, stopMusic, setCleanup }) {
 
     function broken(n, msg) {
       app.innerHTML = `<section class="panel quiz trivia screen"><p class="verdict bad">${esc(msg)}</p>
-        <div class="quiz-foot"><a class="btn btn-ghost btn-sm" href="#/">All events</a><button class="btn btn-sm" id="retry"><span class="badge">${icon('play')}</span>Try again</button></div></section>`;
+        <div class="quiz-foot"><a class="btn btn-ghost btn-sm" href="#/">All events</a><button class="btn btn-sm" id="retry">Try again</button></div></section>`;
       app.querySelector('#retry').addEventListener('click', () => round(n));
     }
 
@@ -130,7 +130,7 @@ export function createTrivia({ app, esc, icon, stopMusic, setCleanup }) {
           <h1 class="display">${score >= total * rules.right * 0.7 ? 'Outstanding' : score > 0 ? 'Well played' : 'Good try'}</h1>
           <p class="muted">${right} of ${total} right. Best possible ${total * rules.right}.</p>
           <hr class="rule" style="width:100%">
-          <div class="form-foot" style="gap:12px"><a class="btn btn-ghost" href="#/">All events</a><button class="btn" id="again"><span class="badge">${icon('wish')}</span>Next player</button></div>
+          <div class="form-foot" style="gap:12px"><a class="btn btn-ghost" href="#/">All events</a><button class="btn" id="again">Next player</button></div>
         </section>`;
       app.querySelector('#again').addEventListener('click', () => { dispatchEvent(new HashChangeEvent('hashchange')); });
     }
