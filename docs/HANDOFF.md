@@ -22,7 +22,7 @@ Written 4 December 2026. Read this first, then `docs/STALL_PLAN.md` (event rules
 | Offline backup | stall laptop, `npm run preview` (Express + SQLite, `server/`) |
 | Local development | `npm run dev` (Vite on port 5173, API runs inside it). Launch config: `.claude/launch.json`, name `animahou` |
 
-Online (branch `unslop-polish`, once deployed): registration, live leaderboards, answer times and the staff page `/staff.html`. The old admin (`/admin.html`) exists only on the local server.
+Online (branch `unslop-polish`, once deployed): registration, live leaderboards, answer times and the staff page `/staff`. The old admin (`/admin.html`) exists only on the local server.
 
 ## 3. Deployment and git rules
 
@@ -64,13 +64,12 @@ Every event except the music quiz and Shiritori has two segments, **Anime** and 
 |---|---|---|---|
 | 1 | Anime / HoYoverse Bingo | PvP | "Coming soon" page only |
 | 2 | Anime Music Quiz | PvP, changed to **solo** | Built, online |
-| 3 | Link the Meme | Solo | "Coming soon" page only |
+| 3 | Link the Meme | Solo | Built on branch `unslop-polish`, not deployed |
 | 4 | Anime Shiritori | PvP | Built, online (rooms of 2 to 12) |
 | 5 | Anime / HoYoverse Trivia Quiz | Solo | Built, online (needs real wrong options) |
 
-### 1. Bingo (PvP)
-Two players are paired and get a grid of anime wallpapers or character pictures. The first to identify the required number and fill the grid wins.
-**Open:** grid size, how many squares win, how a square is claimed (typed name or a pick), whether a wrong answer costs anything. Pictures needed.
+### 1. Bingo (one against one)
+A poster with ~30 numbered anime (set 1 or set 2). Two players only, in a room; both see the same number and pick its anime within 12 s. Right +10, right but second +5, wrong −5, none 0. Every number once, shuffled; scores only at the end. Code: `worker/bingo-rooms.js` (in the hub Durable Object, key prefix `bingo:`), `src/bingo.js`, answer key in D1 `bingo_cells` (migration 0006) loaded by `scripts/build-cloud.mjs` from `server/bingo/data/sets.json` (see `server/bingo/sets.js`, template `docs/bingo-sets.example.json`). Loading only the sets: `wrangler d1 execute animahou-stall --remote --file cloud/bingo-seed.sql`. **Open:** the user sends the two sets.
 
 ### 2. Anime Music Quiz (solo)
 - 20 songs a game, drawn at random (94 songs loaded).
@@ -83,8 +82,12 @@ Two players are paired and get a grid of anime wallpapers or character pictures.
 - **Open:** what Genshin players guess (region or track name), if a Genshin segment is wanted.
 
 ### 3. Link the Meme (solo)
-The player gets a list of memes and a list of situations, and pairs them. Each right pair scores; the highest score wins.
-**Open:** pairs per round, time limit, tie-break. Memes and situations needed.
+- The player picks **Anime** or **Genshin**. A game shows **20 memes** in a grid and **15 captions** in a tray above them. Each caption belongs to one meme; **5 memes are dummies** with no caption.
+- Drag a caption onto its meme, or tap a caption and then the meme. A caption can be moved again or dropped back in the tray. Then **Submit**.
+- **+10** for a caption on its own meme, **−5** for a caption on another meme or a dummy, **0** for a caption left in the tray.
+- **5 minutes**, then the page submits by itself. Nothing is shown during the game; the score shows on the thank-you screen.
+- Leaderboard: best game per player; a tie goes to the faster submit. Each caption is logged with the time it was last dropped.
+- Content: the question doc's **animeme** tab (25 memes, 10 dummies) and **genshin meme** tab (20 memes, 9 dummies). In the doc each caption sits on the line under its picture; a picture with no caption under it is a dummy. Re-import after editing the doc: export each tab as *Web page (.zip)*, then `node scripts/import-memes.mjs --anime animeme.zip --genshin genshin-meme.zip`.
 
 ### 4. Anime Shiritori (PvP)
 - Each player names an **anime title or character** starting with the **last letter** of the previous answer. Repeating an answer loses. The Japanese "ん" rule does not apply.
@@ -130,19 +133,23 @@ Both live in `.claude/skills/` (gitignored, so a new clone will not have them):
 ## 7. State on 4 December 2026 (evening) and open work
 
 Branch `unslop-polish` (pushed, not merged, **not deployed**) holds, on top of `main`:
-1. the light design (`a958359`), 2. the unslop polish (`05c515b`), 3. registration, live leaderboard, answer times, Trivia and music quiz changes, music quiz rooms and the staff page (`e680065` and later). The rules are in `docs/STALL_PLAN.md`.
+1. the light design (`a958359`), 2. the unslop polish (`05c515b`), 3. registration, live leaderboard, answer times, Trivia and music quiz changes, music quiz rooms and the staff page (`e680065` and later), 4. Link the Meme (5 December). The rules are in `docs/STALL_PLAN.md`.
 It is checked out in the worktree `.claude/worktrees/unslop`. Local test: launch configs `unslop-worker` (wrangler dev, port 8787) and `animahou-unslop` (Vite with `CLOUD=1`, port 5174).
 
 Deploying it needs, in order (each with the user's OK):
-1. `wrangler d1 migrations apply animahou-stall --remote` (0003: players, answers, results).
+1. `wrangler d1 migrations apply animahou-stall --remote` (0003: players, answers, results; 0004: Link the Meme).
 2. `wrangler secret put ADMIN_PASSWORD` (staff page password; never print it).
-3. `node scripts/build-cloud.mjs`, then check `cloud/site/trivia-img` (119 files), the clip count and 139 trivia rows in `cloud/seed.sql`. Do not run the remote seed: songs and questions did not change.
-4. `wrangler deploy`, then register, play one Trivia question, open `/staff.html`.
+3. `node scripts/build-cloud.mjs`, then check `cloud/site/trivia-img` (119 files), the clip count and 139 trivia rows in `cloud/seed.sql`. Also check `cloud/site/meme-img` (64 files). Do not run the whole remote seed (songs and questions did not change); load only the memes: `grep meme_items cloud/seed.sql > cloud/meme-seed.sql`, then `wrangler d1 execute animahou-stall --remote --file cloud/meme-seed.sql`. The meme pictures come from `server/meme/data/` (not in git), made by `scripts/import-memes.mjs`.
+4. `wrangler deploy`, then register, play one Trivia question and one Link the Meme game, open `/staff`.
+
+Accounts and paid approvals (5 December, uncommitted in the worktree, not deployed): migration `0005_accounts.sql` (players get `username` and `email`, unique ignoring case; new table `requests`). Sign up (username, email, phone) and log in (username or email, no password) at the top right; profile at `#/profile`. Every game start raises a request; staff accept or reject it at `/staff` (Approvals tab); one approval = one game or one room join, matched on event and mode and bound to the phone (localStorage `animahou-ticket:<event>:<mode>`). Server side: `ticketFor()` in `worker/players.js`, used by trivia, meme, amq solo, amq rooms and Shiritori rooms. The old `/api/players` answers 410. Players see their own email and phone masked (anyone who knows a username can log in); only `/staff` shows them in full. Tested locally: API script, and in the browser trivia, music quiz solo and room, Shiritori room with two players (a reload rejoins free). Deploy order: `wrangler d1 migrations apply animahou-stall --remote` first, then build and `wrangler deploy`. From then on no game starts without someone approving it in `/staff`.
+
+How-it-works guides (5 December): the Trivia page has full written steps (log in, pay, answer, points with an example, leaderboard) and a one-minute demo that plays like a video with subtitles and chapters (`src/howto.js`: `demoPlayer` and the Trivia script; made-up questions only). It is drawn from page elements on a timeline, not a video file. The user is judging it on Trivia first; if approved, write a script of the same shape for each other event.
 
 Open:
 1. Deploy (above) and test a solo game and a two-phone room on real phones, ideally an iPhone (sound start is untested on iOS).
 2. Trivia: load the real wrong options.
-3. Bingo and Link the Meme: rules and content, or leave "Coming soon".
+3. Bingo: rules and content, or leave "Coming soon". Link the Meme has no copy on the laptop backup.
 4. Shiritori answer times are not recorded (its rooms do not store scores).
 5. No Genshin songs; confirm the five left-out songs.
 6. The laptop backup (`npm run preview`) does not have registration, rooms or the new rules.

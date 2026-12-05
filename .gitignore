@@ -19,3 +19,5 @@ rulebook/*.pdf
 .wrangler/
 *.log
 .dev.vars
+server/meme/data/
+server/bingo/data/

@@ -1,10 +1,10 @@
-// Anime Music Quiz in the cloud, solo: 20 songs, each plays for 15 seconds and the guess must come in that time.
+// Anime Music Quiz in the cloud, solo: 20 songs, each plays for 20 seconds and the guess must come in that time.
 // +10 right, −5 wrong, 0 for a skip or a time-out. Players are not told during the game whether they were right.
 // The games live in D1; the song clips are static files that only this code hands out, under names that give nothing away.
-import { fail, json, logAnswer, logResult, playerOf } from './players.js';
+import { fail, json, logAnswer, logResult, playerOf, ticketFor } from './players.js';
 
-export const RULES = { rounds: 20, listen: 15, right: 10, wrong: -5 };
-export const PVP = { rounds: 10, listen: 15, points: [10, 8, 6], wrong: -5, gap: 4 };
+export const RULES = { rounds: 20, listen: 20, right: 10, wrong: -5 };
+export const PVP = { rounds: 10, listen: 20, points: [10, 8, 6], wrong: -5, gap: 4 };
 export const GRACE = 0.7;
 const SEGMENTS = ['anime', 'genshin'];
 const parse = (v, d = []) => { try { return JSON.parse(v); } catch { return d; } };
@@ -19,20 +19,31 @@ export async function isRight(db, segment, track, given) {
   return Number(given) === track.anime_id || parse(track.keys).some((k) => keys.has(k));
 }
 
-/** The clip of a track from the static files. Right after a deploy a file can briefly be served as the home page, so retry. */
+/**
+ * The clip of a track from the static files. Right after a deploy a file can briefly be served as the home page, so retry.
+ * Byte ranges are answered here (206 + Content-Range): iPhones ask for "bytes=0-1" first and do not play a song
+ * from a server that ignores ranges. The static files ignore them, so the clip (about 0.4 MB) is sliced here.
+ */
 export async function clip(env, req, track) {
-  const range = req.headers.get('range');
   let res;
   for (let k = 0; k < 4; k++) {
-    res = await env.ASSETS.fetch(new Request(new URL(`/clips/${track.clip}`, req.url), range ? { headers: { range } } : {}));
-    if ((res.ok || res.status === 206) && (res.headers.get('content-type') || '').startsWith('audio')) break;
+    res = await env.ASSETS.fetch(new Request(new URL(`/clips/${track.clip}`, req.url)));
+    if (res.ok && (res.headers.get('content-type') || '').startsWith('audio')) break;
     res = null;
     await new Promise((r) => setTimeout(r, 150));
   }
   if (!res) return fail(503, 'The song file is not ready. Press Try again.');
-  const out = new Response(res.body, res);
-  out.headers.set('Cache-Control', 'no-store');
-  return out;
+  const buf = await res.arrayBuffer(), size = buf.byteLength;
+  const headers = { 'Content-Type': res.headers.get('content-type'), 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
+  const m = /^bytes=(\d*)-(\d*)$/.exec((req.headers.get('range') || '').trim());
+  if (m && (m[1] || m[2])) {
+    let start, end;
+    if (!m[1]) { start = Math.max(0, size - Number(m[2])); end = size - 1; }   // "bytes=-500": the last 500 bytes
+    else { start = Number(m[1]); end = m[2] ? Math.min(Number(m[2]), size - 1) : size - 1; }
+    if (start >= size || start > end) return new Response(null, { status: 416, headers: { ...headers, 'Content-Range': `bytes */${size}` } });
+    return new Response(buf.slice(start, end + 1), { status: 206, headers: { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': String(end - start + 1) } });
+  }
+  return new Response(buf, { headers: { ...headers, 'Content-Length': String(size) } });
 }
 
 export async function amq(req, env, path) {
@@ -51,9 +62,12 @@ export async function amq(req, env, path) {
   }
   if (path === '/games' && req.method === 'POST') {
     const player = await playerOf(req, db);
-    if (!player) return fail(401, 'Register with your name and phone first.');
+    if (!player) return fail(401, 'Log in or sign up first (top right).');
+    const ticket = ticketFor(db, player, body.ticket, 'amq', 'solo'), no = await ticket.check();
+    if (no) return fail(403, no);
     const { results } = await db.prepare('SELECT id FROM amq_tracks WHERE segment = ? ORDER BY random() LIMIT ?').bind(segment, RULES.rounds).all();
     if (!results.length) return fail(409, 'No songs have been added for this section yet.');
+    const used = await ticket.use(); if (used) return fail(403, used);
     const id = crypto.randomUUID().replace(/-/g, '');
     await db.batch([
       db.prepare('DELETE FROM amq_games WHERE created < ?').bind(Date.now() - 6 * 3600e3),

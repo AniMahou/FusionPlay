@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 //   npm run dev                 the API runs inside the Vite dev server (server/app.js, the laptop copy)
 //   CLOUD=1 npx vite            the API is the Cloudflare Worker, run beside it with `wrangler dev` on port 8787
 const CLOUD = process.env.CLOUD ? 'http://127.0.0.1:8787' : '';
-const toWorker = Object.fromEntries(['/api', '/data', '/clips', '/trivia-img'].map((p) => [p, { target: CLOUD, changeOrigin: true }]));
+const toWorker = Object.fromEntries(['/api', '/data', '/clips', '/trivia-img', '/meme-img'].map((p) => [p, { target: CLOUD, changeOrigin: true }]));
 
 export default defineConfig({
   plugins: CLOUD ? [] : [{

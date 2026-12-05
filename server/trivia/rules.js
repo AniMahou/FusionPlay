@@ -1,7 +1,7 @@
 // Trivia Quiz rules and question picking, shared by the local server (routes.js) and the cloud Worker (worker/trivia.js).
 // Pure code only: no files and no database, so both can import it.
 
-export const RULES = { rounds: 25, time: 20, right: 10, wrong: -5 };
+export const RULES = { rounds: 25, time: 13, right: 10, wrong: -5 };
 export const GRACE = 1.5;                    // seconds allowed for the answer to travel
 export const SEGMENTS = ['anime', 'genshin'];   // no mixed round: players pick one side
 export const segmentOf = (v) => (SEGMENTS.includes(v) ? v : 'anime');

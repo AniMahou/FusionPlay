@@ -2,7 +2,9 @@ import { mountScene, sceneThumb } from './scenes.js';
 import { createAmq } from './amq.js';
 import { createShiritori } from './shiritori.js';
 import { createTrivia } from './trivia.js';
-import { liveBoard } from './players.js';
+import { createMeme } from './meme.js';
+import { createBingo } from './bingo.js';
+import { liveBoard, openAuth, player, profile } from './players.js';
 
 const app = document.getElementById('app');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -20,8 +22,9 @@ const ART = {
   trivia: { anime: 'voice-character', genshin: 'sumeru', icon: 'compass' },
 };
 const SEGMENTS = { anime: 'Anime', genshin: 'Genshin' };
-// Trivia can also mix both sides in one game.
-const segmentsFor = () => SEGMENTS;   // every event has an Anime and a Genshin side; no mixed round
+// Only Trivia and Link the Meme have a Genshin side; Bingo, the music quiz and Shiritori are Anime only.
+const WITH_GENSHIN = new Set(['trivia', 'meme']);
+const segmentsFor = (ev) => (WITH_GENSHIN.has(ev.kind) ? SEGMENTS : { anime: 'Anime' });
 function themed(ev, wanted = 'anime') {
   const segment = wanted === 'mixed' ? 'genshin' : wanted;
   const art = ART[ev.kind] || ART.trivia, file = art[segment], base = `/media/${segment === 'anime' ? 'anime' : 'hoyoverse'}/${file}`;
@@ -99,11 +102,24 @@ document.getElementById('btn-full').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {});
 });
 const overlay = document.getElementById('overlay');
+// Top right: "Log in" opens the login and sign-up window; once logged in it shows the username and opens the profile.
+const accountBtn = document.getElementById('btn-account');
+function paintAccount() {
+  const me = player();
+  accountBtn.textContent = me?.username || 'Log in';
+  accountBtn.classList.toggle('in', !!me?.username);
+  accountBtn.setAttribute('aria-label', me?.username ? `Your profile, ${me.username}` : 'Log in or sign up');
+}
+accountBtn.addEventListener('click', () => { if (player()?.username) location.hash = '#/profile'; else openAuth(esc); });
+addEventListener('animahou-auth', () => { paintAccount(); if (location.hash === '#/profile') route(); });
+addEventListener('storage', (e) => { if (e.key === 'animahou-player') paintAccount(); });
+paintAccount();
 document.getElementById('btn-board').addEventListener('click', openBoard);
 // The live leaderboards, one per game and side. Names and scores only.
 const BOARDS = [
   ['Trivia, Anime', { event: 'trivia', segment: 'anime' }], ['Trivia, Genshin', { event: 'trivia', segment: 'genshin' }],
   ['Music quiz, solo', { event: 'amq', segment: 'anime' }], ['Music quiz, PvP', { event: 'amq', segment: 'anime', mode: 'pvp' }],
+  ['Memes, Anime', { event: 'meme', segment: 'anime' }], ['Memes, Genshin', { event: 'meme', segment: 'genshin' }],
 ];
 function openBoard() {
   overlay.innerHTML = `<div class="panel board" role="dialog" aria-modal="true" aria-label="Leaderboards">
@@ -138,7 +154,7 @@ async function route() {
   cleanup(); cleanup = () => {};
   overlay.hidden = true;
   const [, page, id, extra] = location.hash.slice(1).split('/');
-  const views = { event: () => eventPage(id, extra), shiritori: () => shiritoriBoard(id) };
+  const views = { event: () => eventPage(id, extra), shiritori: () => shiritoriBoard(id), profile: () => { setTheme(HOME_THEME); stopMusic(); profile(app, esc); } };
   document.body.dataset.screen = views[page] ? page : 'home';
   (views[page] || home)();
   window.scrollTo(0, 0);
@@ -157,7 +173,7 @@ function home() {
       <div class="home-title">
         <p class="kicker pop" style="--d:0s">Fusion Play 2.0 · AniMahou stall</p>
         <h1 class="display pop" style="--d:.05s">Play, guess<br>and win</h1>
-        <p class="pop" style="--d:.1s">Five quick games for anime and Genshin fans. Free to play, right from your phone.</p>
+        <p class="pop" style="--d:.1s">Five quick games for anime and Genshin fans. Pay at the stall desk, then play on your phone.</p>
       </div>
       <img class="mascot m-left" src="/media/home/mascot-anime.webp" alt="" aria-hidden="true">
       <img class="mascot m-right" src="/media/home/mascot-genshin.webp" alt="" aria-hidden="true">
@@ -197,33 +213,34 @@ function eventPage(id, wanted) {
   const found = events.find((e) => e.id === id);
   if (!found) return missing();
   const sides = segmentsFor(found), segment = sides[wanted] ? wanted : 'anime', ev = themed(found, segment);
-  if (ev.kind === 'shiritori' && segment === 'anime') {
-    shiritori.setup(ev);
-    app.querySelector('.shiri-setup').insertAdjacentHTML('beforebegin', toggle(id, segment));
-    return;
-  }
+  if (ev.kind === 'shiritori') return shiritori.setup(ev);
   setTheme(ev.theme);
   stopMusic();
   app.innerHTML = `
     <a class="btn btn-ghost btn-sm screen" href="#/">All events</a>
-    ${toggle(id, segment, sides)}
+    ${Object.keys(sides).length > 1 ? toggle(id, segment, sides) : ''}
     <section class="event-page screen">
       <div class="event-intro">
         <span class="eyebrow-star">${icon((ART[ev.kind] || ART.trivia).icon)} ${sides[segment]}</span>
         <h1 class="display">${esc(ev.name)}</h1>
         <p>${esc(ev.blurb)}</p>
       </div>
-      <div class="play-col"><div class="panel register" id="play"></div><div id="board"></div></div>
+      <div class="play-col"><div class="panel register" id="play"></div></div>
+      <div class="board-col" id="board"></div>
     </section>`;
   const play = app.querySelector('#play'), board = app.querySelector('#board');
   if (ev.kind === 'amq') return amq.intro(play, segment, board);
   if (ev.kind === 'trivia') return trivia.intro(play, segment, board);
+  if (ev.kind === 'meme') return meme.intro(play, segment, board);
+  if (ev.kind === 'bingo') return bingo.intro(play, board);
   play.innerHTML = `<h2 class="display gold-text">Coming soon</h2><p class="sub">The ${SEGMENTS[segment]} side of ${esc(ev.name)} is being built.</p>`;
 }
 
 /* ---------- Anime Music Quiz (see amq.js) and Anime Shiritori (see shiritori.js) ---------- */
 const amq = createAmq({ app, esc, icon, stopMusic, setCleanup: (fn) => { cleanup = fn; } });
+const bingo = createBingo({ app, esc, stopMusic, setCleanup: (fn) => { cleanup = fn; } });
 const trivia = createTrivia({ app, esc, icon, stopMusic, setCleanup: (fn) => { cleanup = fn; } });
+const meme = createMeme({ app, esc, stopMusic, setCleanup: (fn) => { cleanup = fn; } });
 const shiritori = createShiritori({
   app, esc, icon, setTheme, setMusic, stopMusic, reduce,
   setCleanup: (fn) => { cleanup = fn; },

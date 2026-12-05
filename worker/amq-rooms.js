@@ -1,7 +1,7 @@
 // Anime Music Quiz, PvP rooms. They live in the ShiritoriHub Durable Object (one object, so every phone meets
 // the same rooms, and it handles one request at a time, so "who answered first" is exact).
 // A host opens a room and gets a 5-letter code; any number of players join with it. Each round plays a song for
-// 15 seconds. Right answers score +10, +8, then +6 for everyone after, in the order they reach the server.
+// 20 seconds. Right answers score +10, +8, then +6 for everyone after, in the order they reach the server.
 // A wrong answer is −5 for everyone, a skip or no answer 0. Nobody learns who was right until the final standings.
 import { PVP, GRACE, clip, isRight, segmentOf } from './amq.js';
 import { logAnswer, logResult } from './players.js';

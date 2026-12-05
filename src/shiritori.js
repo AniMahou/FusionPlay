@@ -1,6 +1,7 @@
 // Anime Shiritori rooms on the kiosk or any phone: create or join a room with a code,
 // ready up in the lobby, then play round the table until one player is left.
 // The server referees everything; this file shows the room and sends what this player does.
+import { approval, doneTicket, ensurePlayer, signup } from './players.js';
 
 const POLL_MS = 1000;
 const SEAT_COLOURS = ['#F28BB0', '#6FD3C6', '#F2C46B', '#9AA8FF', '#9BE3B0', '#FF9D6B', '#D59BFF', '#7FD1F2', '#F7A1C4', '#B5E86F', '#FFD08A', '#A0C4FF'];
@@ -23,13 +24,13 @@ export function createShiritori(ctx) {
   const theme = (ev) => { setTheme(ev.theme); stopMusic(); };
   const rules = (ev) => `<ol class="shiri-rules">
     <li>Name an <b>anime character</b> or an <b>anime title</b> that starts with the <b>last letter</b> of the previous answer.</li>
-    <li>Turns go round the room in join order. You get <b>${ev.timeLimit} seconds</b>.</li>
+    <li>Turns go round the room in join order. The first round gives you <b>${ev.timeLimit} seconds</b>; each round after takes 1 second off, down to <b>8 seconds</b>.</li>
     <li>Run out of time and you're <b>out</b>. The next player gets the same letter.</li>
     <li>Spelling is corrected to the official name, which sets the next letter. Either name order works.</li>
     <li>No repeats. The last player standing wins.</li>
   </ol>`;
 
-  /* ---------- Create or join ---------- */
+  /* ---------- Create or join: the same sign-up and room code as the music quiz ---------- */
   function setup(ev, presetCode = '') {
     theme(ev);
     app.innerHTML = `
@@ -37,48 +38,51 @@ export function createShiritori(ctx) {
       <section class="event-page shiri-setup screen">
         <div class="event-intro">
           <span class="eyebrow-star">${icon('wish')} Multiplayer word chain</span>
-          <p class="theme-name display gold-text">Shiritori</p>
           <h1 class="display">${esc(ev.name)}</h1>
           ${rules(ev)}
         </div>
-        <div class="panel register">
-          <h2 class="display gold-text">${presetCode ? `Join room ${esc(presetCode)}` : 'Play together'}</h2>
-          <p class="sub">Everyone plays on their own phone or laptop. Your name goes on today's leaderboard.</p>
-          <form novalidate id="who">
-            <div class="field"><label for="s-name">Your name</label><input id="s-name" autocomplete="off" maxlength="20" placeholder="Hana"></div>
-            <div class="field"><label for="s-contact">Email or phone</label><input id="s-contact" autocomplete="off" placeholder="hana@example.com"><p class="hint">Only used to reach prize winners.</p></div>
-            <div class="shiri-join">
-              <div class="field"><label for="s-code">Room code</label><input id="s-code" autocomplete="off" maxlength="5" placeholder="ABCDE" value="${esc(presetCode)}" class="code-input"></div>
-              <button class="btn" type="submit" data-act="join">Join room</button>
-            </div>
-            ${presetCode ? '' : `<div class="shiri-or"><span>or</span></div>
-            <button class="btn btn-ghost shiri-create" type="button" data-act="create">Create a new room</button>`}
-            <p class="hint err" id="form-error" hidden></p>
-          </form>
-        </div>
+        <div class="play-col"><div class="panel register">
+          <h2 class="display">${presetCode ? `Join room ${esc(presetCode)}` : 'Play together'}</h2>
+          <p class="sub">Everyone plays on their own phone. One player opens a room and the others join with its code.</p>
+          <div id="signup"></div>
+          <p class="hint err" id="form-error" hidden></p>
+          <div class="room-actions">
+            ${presetCode ? '' : '<button class="btn" id="room-new" type="button">Open a room</button>'}
+            <form class="join-row" id="room-join" novalidate><input class="code-input" id="s-code" maxlength="5" placeholder="Code" aria-label="Room code" autocapitalize="characters" autocomplete="off" value="${esc(presetCode)}"><button class="btn${presetCode ? '' : ' btn-ghost'}" type="submit">Join</button></form>
+          </div>
+        </div></div>
       </section>`;
-    const $ = (s) => app.querySelector(s), err = $('#form-error');
+    const $ = (s) => app.querySelector(s), err = $('#form-error'), panel = $('.register');
+    signup($('#signup'), esc);
     const fail = (m, focus) => { err.textContent = m; err.hidden = false; focus?.focus(); };
     const codeInput = $('#s-code');
     codeInput.addEventListener('input', () => { codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
-    (presetCode ? $('#s-name') : $('#s-name')).focus();
-    async function go(kind) {
+    async function go(kind, btn) {
       err.hidden = true;
-      const name = $('#s-name').value.trim(), contact = $('#s-contact').value.trim(), code = codeInput.value.trim();
-      if (!name) return fail('Enter your name.', $('#s-name'));
-      if (!contact) return fail('Enter an email or phone number.', $('#s-contact'));
-      if (kind === 'join' && code.length !== 5) return fail('Enter the 5-character room code.', codeInput);
-      app.querySelectorAll('[data-act]').forEach((b) => { b.disabled = true; });
+      const code = codeInput.value.trim();
+      if (kind === 'join' && code.length !== 5) return fail('Enter the 5-letter room code.', codeInput);
+      btn.disabled = true;
+      let me;
+      try { me = await ensurePlayer(panel, esc); } catch { btn.disabled = false; return; }
       try {
+        // Paid at the desk: each player's own approval opens or joins a room. The account id goes as x-player here;
+        // inside the room the room's own token is used instead.
+        const ticket = await approval(esc, { event: 'shiritori', mode: 'pvp', label: 'Anime Shiritori' });
         const r = kind === 'create'
-          ? await call('POST', '/api/shiritori/rooms', { eventId: ev.id, name, contact })
-          : await call('POST', `/api/shiritori/rooms/${code}/join`, { name, contact });
+          ? await call('POST', '/api/shiritori/rooms', { eventId: ev.id, ticket }, me.id)
+          : await call('POST', `/api/shiritori/rooms/${code}/join`, { ticket }, me.id);
+        doneTicket('shiritori', 'pvp');
         saveToken(r.code, r.token); memoryTokens.set(r.code, r.token);
-        location.hash = `#/shiritori/${ev.id}/${r.code}`;
-      } catch (ex) { fail(ex.message); app.querySelectorAll('[data-act]').forEach((b) => { b.disabled = false; }); }
+        // An invite link is already at the room's address, where setting it again changes nothing: open the room here.
+        const target = `#/shiritori/${ev.id}/${r.code}`;
+        if (location.hash === target) room(ev, r.code); else location.hash = target;
+      } catch (ex) {
+        if (ex.status === 403) doneTicket('shiritori', 'pvp');
+        btn.disabled = false; if (!ex.quiet) fail(ex.message);
+      }
     }
-    $('#who').addEventListener('submit', (e) => { e.preventDefault(); go('join'); });
-    $('[data-act="create"]')?.addEventListener('click', () => go('create'));
+    $('#room-join').addEventListener('submit', (e) => { e.preventDefault(); go('join', e.submitter || $('#room-join button')); });
+    $('#room-new')?.addEventListener('click', (e) => go('create', e.currentTarget));
   }
 
   /* ---------- The room: lobby, game, results ---------- */
@@ -124,7 +128,7 @@ export function createShiritori(ctx) {
           <div class="panel shiri-codecard">
             <span class="muted">Room code</span>
             <p class="shiri-code" aria-label="Room code ${code.split('').join(' ')}">${esc(code)}</p>
-            <p class="muted shiri-share">Others join at <b>${esc(location.host)}</b> → Anime → Anime Shiritori, with this code.</p>
+            <p class="muted shiri-share">Others join at <b>${esc(location.host)}</b> → Anime Shiritori, with this code.</p>
             <button class="btn btn-ghost btn-sm" id="copy" type="button">Copy invite link</button>
           </div>
           <div class="panel shiri-roster">
@@ -166,6 +170,7 @@ export function createShiritori(ctx) {
           <ol class="shiri-table" id="table" aria-label="Players"></ol>
           <div class="panel shiri-core">
             <p class="shiri-turn" id="turn" aria-live="polite"></p>
+            <p class="shiri-round" id="round"></p>
             <div class="shiri-letter"><span class="muted">Starts with</span><b id="letter"></b></div>
             <div class="timer" role="timer" aria-label="Seconds left"><div class="timer-track"><div class="timer-fill" id="fill"></div></div><span class="timer-num" id="secs"></span></div>
             <form class="shiri-input" novalidate>
@@ -202,6 +207,8 @@ export function createShiritori(ctx) {
       $('#table').innerHTML = r.players.map((p) => `<li class="${p.id === r.turnId ? 'turn' : ''} ${p.alive ? '' : 'out'}" style="--seat:${colour(p.id)}">
         <b>${esc(p.name)}${p.id === r.you.id ? ' <small>(you)</small>' : ''}</b><span>${p.alive ? `${p.words} ${p.words === 1 ? 'word' : 'words'}` : 'Out'}</span></li>`).join('');
       $('#letter').textContent = r.letter.toUpperCase();
+      const secs = Math.round(r.limitMs / 1000);
+      $('#round').textContent = `Round ${r.round || 1} · ${secs} seconds a turn${r.floorMs && r.limitMs <= r.floorMs ? ' (shortest)' : ''}`;
       $('.shiri-core').style.setProperty('--seat', colour(r.turnId));
       $('#turn').innerHTML = !meAlive ? `You're out. Watching <b>${esc(nameOf(r.turnId))}</b>.` : mine ? '<b>Your turn</b>' : `<b>${esc(nameOf(r.turnId))}</b>'s turn`;
       const input = $('#answer'), btn = $('#playbtn');
@@ -215,7 +222,7 @@ export function createShiritori(ctx) {
       const ch = $('#choose');
       ch.hidden = !r.pending;
       ch.innerHTML = r.pending ? `<p>Which one do you mean?</p>${r.pending.map((o) => `<button type="button" data-opt="${esc(o.id)}"><b>${esc(o.label || o.text)}</b><small>${o.kind === 'anime' ? 'Anime' : esc(o.anime || 'Character')}</small></button>`).join('')}` : '';
-      ch.querySelectorAll('[data-opt]').forEach((b) => b.addEventListener('click', () => send('choose', { option: b.dataset.opt })));
+      ch.querySelectorAll('[data-opt]').forEach((b) => b.addEventListener('click', async () => { if ((await send('choose', { option: b.dataset.opt }))?.status === 'accepted') $('#answer').value = ''; }));
     }
     // Count down locally from the server's "ms left", re-anchored on every poll.
     function startClock() {
@@ -269,7 +276,7 @@ export function createShiritori(ctx) {
           <p class="score gold-text">${esc(winner?.name || 'No winner')}</p>
           <h1 class="display">${winner?.id === r.you.id ? 'You win' : 'wins the room'}</h1>
           <ol class="shiri-rank">${ranked.map((p, i) => `<li><span class="rank">${i + 1}</span><b>${esc(p.name)}</b><span>${p.words} ${p.words === 1 ? 'word' : 'words'}</span><b>${p.score}</b></li>`).join('')}</ol>
-          <p class="muted">Chain length: ${r.chain.length}. Scores are on today's leaderboard.</p>
+          <p class="muted">Chain length: ${r.chain.length}</p>
           <div class="form-foot" style="gap:12px"><a class="btn btn-ghost" href="#/">Back to events</a><a class="btn" href="#/event/${ev.id}">New room</a></div>
         </section>`;
     }

@@ -28,3 +28,17 @@ tr.pick { cursor: pointer; }
 tr.pick:hover td { background: var(--canvas); }
 .empty { padding: 24px; color: var(--ink-2); }
 @media (max-width: 520px) { .stats { grid-template-columns: 1fr 1fr; } .stats b { font-size: 22px; } }
+
+/* Approvals: one card per waiting player, big buttons for a phone at the desk */
+h2 { margin: 24px 0 12px; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+h2 .count { min-width: 28px; height: 28px; padding: 0 8px; border-radius: 14px; background: var(--accent); color: #fff; font-size: 14px; display: inline-grid; place-items: center; }
+.req-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.req { display: grid; grid-template-columns: 1.2fr 1fr auto; gap: 16px; align-items: center; padding: 16px 20px; }
+.req-who, .req-what { display: grid; gap: 2px; min-width: 0; }
+.req-who b { font-size: 16px; }
+.req-who span, .req-what span { color: var(--ink-2); overflow-wrap: anywhere; }
+.req-act { display: flex; gap: 8px; }
+.req-act button { min-height: 48px; padding: 0 20px; }
+.req-act button:disabled { opacity: .5; }
+.st-approved { color: #137A51; font-weight: 600; } .st-rejected { color: #B42318; } .st-cancelled { color: var(--ink-2); }
+@media (max-width: 720px) { .req { grid-template-columns: 1fr; gap: 10px; } .req-act button { flex: 1; } }

@@ -15,11 +15,12 @@ const csv = (rows) => {
 };
 
 const QUERIES = {
-  players: `SELECT p.name, p.phone, datetime(p.created / 1000, 'unixepoch') AS registered,
+  players: `SELECT p.name, p.username, p.email, p.phone, datetime(p.created / 1000, 'unixepoch') AS registered,
       (SELECT COUNT(*) FROM results r WHERE r.player_id = p.id) AS games,
       (SELECT MAX(score) FROM results r WHERE r.player_id = p.id AND r.event = 'trivia') AS best_trivia,
       (SELECT MAX(score) FROM results r WHERE r.player_id = p.id AND r.event = 'amq' AND r.mode = 'solo') AS best_music_solo,
       (SELECT MAX(score) FROM results r WHERE r.player_id = p.id AND r.event = 'amq' AND r.mode = 'pvp') AS best_music_pvp,
+      (SELECT MAX(score) FROM results r WHERE r.player_id = p.id AND r.event = 'meme') AS best_meme,
       p.id AS player_id
     FROM players p ORDER BY p.created DESC`,
   results: `SELECT p.name, p.phone, r.event, r.mode, r.segment, r.score, r.answered, ROUND(r.time_ms / 1000.0, 1) AS answer_seconds,
@@ -37,11 +38,29 @@ export async function admin(req, env, path) {
     return fail(401, 'Wrong password.');
   }
   const db = env.DB, url = new URL(req.url);
+  // Play requests: players press Start, pay at the desk, and the stall team approves them here.
+  if (path === '/requests' && req.method === 'GET') {
+    const { results } = await db.prepare(`SELECT r.id, r.event, r.segment, r.mode, r.status, r.created, r.decided, r.used_at,
+        COALESCE(p.username, p.name) AS username, p.email, p.phone
+      FROM requests r JOIN players p ON p.id = r.player_id
+      WHERE r.status IN ('pending', 'approved') OR r.created > ?
+      ORDER BY (r.status = 'pending') DESC, r.created DESC LIMIT 200`).bind(Date.now() - 12 * 3600e3).all();
+    return json({ now: Date.now(), requests: results });
+  }
+  const act = path.match(/^\/requests\/([0-9a-f]{32})\/(approve|reject)$/);
+  if (act && req.method === 'POST') {
+    const status = act[2] === 'approve' ? 'approved' : 'rejected';
+    // Only a pending request can be decided; approving one that was already used or cancelled does nothing.
+    const done = await db.prepare("UPDATE requests SET status = ?, decided = ? WHERE id = ? AND status = 'pending'").bind(status, Date.now(), act[1]).run();
+    if (!done.meta.changes) return fail(409, 'That request is no longer waiting (cancelled, or already decided).');
+    return json({ id: act[1], status });
+  }
+  if (req.method !== 'GET') return fail(404, 'Not found.');
   if (path === '/summary') {
     const one = async (sql) => (await db.prepare(sql).first()).n;
     return json({
       players: await one('SELECT COUNT(*) n FROM players'), games: await one('SELECT COUNT(*) n FROM results'),
-      answers: await one('SELECT COUNT(*) n FROM answers'),
+      answers: await one('SELECT COUNT(*) n FROM answers'), pending: await one("SELECT COUNT(*) n FROM requests WHERE status = 'pending'"),
       avgSeconds: (await db.prepare("SELECT ROUND(AVG(ms) / 1000.0, 2) n FROM answers WHERE ms IS NOT NULL").first()).n,
     });
   }

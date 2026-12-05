@@ -8,6 +8,9 @@ const GRACE_MS = 1200;           // network slack after a player's visible timer
 const MAX_PLAYERS = 12;
 const ROOM_TTL_MS = 3 * 3600e3;  // idle rooms are cleared after three hours
 const WORD_POINTS = 100, WIN_BONUS = 300;
+// The turn clock starts at the event's limit (20 s) and loses 1 s each round, a round being one pass round the table
+// (every player still in has had a turn). It stops shrinking at 8 s and stays there.
+const ROUND_STEP_MS = 1000, FLOOR_MS = 8000;
 const START_LETTERS = 'abcdeghikmnorstuy';
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L to avoid misreads
 
@@ -30,7 +33,7 @@ export class ShiritoriRooms {
     return p;
   }
   create(event, name, contact) {
-    const room = { code: this.#newCode(), eventId: event.id, limitMs: event.time_limit * 1000, status: 'lobby', players: [], hostId: null,
+    const room = { code: this.#newCode(), eventId: event.id, limitMs: event.time_limit * 1000, baseMs: event.time_limit * 1000, round: 1, status: 'lobby', players: [], hostId: null,
       turnId: null, letter: null, deadline: 0, pausedLeft: null, used: new Set(), chain: [], pending: null, winnerId: null, reason: '', log: '', version: 1, touched: Date.now() };
     const p = this.#addPlayer(room, name, contact);
     room.hostId = p.id;
@@ -75,6 +78,7 @@ export class ShiritoriRooms {
     room.status = 'playing';
     room.letter = START_LETTERS[randomInt(START_LETTERS.length)];
     room.turnId = room.players[0].id;
+    room.round = 1; room.limitMs = this.#turnMs(room);
     room.deadline = Date.now() + room.limitMs;
     room.log = `${room.players[0].name} goes first.`;
     room.version++;
@@ -82,6 +86,16 @@ export class ShiritoriRooms {
 
   /* ---------- Turns ---------- */
   #alive(room) { return room.players.filter((p) => p.alive); }
+  #turnMs(room) { return Math.max(FLOOR_MS, (room.baseMs ?? room.limitMs) - ((room.round ?? 1) - 1) * ROUND_STEP_MS); }
+  /** Hands the turn to the next player still in, with a fresh clock. Going past the last seat back to the front starts a new, 1 s shorter round. */
+  #passTurn(room, fromId) {
+    room.baseMs ??= room.limitMs;   // rooms saved before rounds existed
+    const next = this.#nextAfter(room, fromId), at = (id) => room.players.findIndex((x) => x.id === id);
+    if (at(next.id) <= at(fromId)) room.round = (room.round ?? 1) + 1;
+    room.turnId = next.id;
+    room.limitMs = this.#turnMs(room);
+    room.pending = null; room.pausedLeft = null; room.deadline = Date.now() + room.limitMs;
+  }
   #nextAfter(room, id) {
     const n = room.players.length, i = room.players.findIndex((p) => p.id === id);
     for (let k = 1; k <= n; k++) { const p = room.players[(i + k) % n]; if (p.alive) return p; }
@@ -102,8 +116,7 @@ export class ShiritoriRooms {
       if (w) { room.winnerId = w.id; this.#save(w, room, true); room.reason = `${w.name} is the last one standing`; }
     } else if (wasTurn) {
       // The next player gets the same letter and a fresh clock.
-      room.turnId = this.#nextAfter(room, p.id).id;
-      room.pending = null; room.pausedLeft = null; room.deadline = Date.now() + room.limitMs;
+      this.#passTurn(room, p.id);
     }
     room.version++;
   }
@@ -122,8 +135,7 @@ export class ShiritoriRooms {
     room.chain.push({ by: p.id, name: p.name, text: entry.text, kind: entry.kind, anime: entry.anime || null, manual: !!entry.manual });
     p.words++;
     room.letter = chainLetters(entry.text).at(-1);
-    room.turnId = this.#nextAfter(room, p.id).id;
-    room.pending = null; room.pausedLeft = null; room.deadline = Date.now() + room.limitMs;
+    this.#passTurn(room, p.id);
     room.log = `${p.name} played ${entry.text}.`;
     room.version++;
     return { status: 'accepted', text: entry.text };
@@ -194,7 +206,7 @@ export class ShiritoriRooms {
   view(room, me) {
     const leftMs = room.status !== 'playing' ? 0 : room.pausedLeft ?? Math.max(0, room.deadline - Date.now());
     return {
-      code: room.code, eventId: room.eventId, status: room.status, version: room.version, limitMs: room.limitMs, leftMs, paused: room.pausedLeft !== null,
+      code: room.code, eventId: room.eventId, status: room.status, version: room.version, limitMs: room.limitMs, round: room.round ?? 1, floorMs: FLOOR_MS, leftMs, paused: room.pausedLeft !== null,
       letter: room.letter, turnId: room.turnId, hostId: room.hostId, canStart: this.canStart(room), log: room.log, reason: room.reason, winnerId: room.winnerId,
       players: room.players.map((p) => ({ id: p.id, name: p.name, ready: p.ready, alive: p.alive, words: p.words, out: p.out,
         score: p.words * WORD_POINTS + (room.winnerId === p.id ? WIN_BONUS : 0) })),

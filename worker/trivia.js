@@ -2,7 +2,7 @@
 // The questions and games live in D1, the pictures are static files under /trivia-img/ with names that give nothing away.
 // Players never learn during the game whether an answer was right: the answer call only says "saved".
 import { RULES, counts, grade, pickQuestions, segmentOf, shuffled } from '../server/trivia/rules.js';
-import { fail, json, logAnswer, logResult, playerOf } from './players.js';
+import { fail, json, logAnswer, logResult, playerOf, ticketFor } from './players.js';
 
 const parse = (v, d = []) => { try { return JSON.parse(v); } catch { return d; } };
 // Unbiased integer in [0, n) from the Web Crypto source.
@@ -18,11 +18,14 @@ export async function trivia(req, env, path) {
   }
   if (path === '/games' && req.method === 'POST') {
     const player = await playerOf(req, db);
-    if (!player) return fail(401, 'Register with your name and phone first.');
+    if (!player) return fail(401, 'Log in or sign up first (top right).');
+    const ticket = ticketFor(db, player, body.ticket, 'trivia', 'solo'), no = await ticket.check();
+    if (no) return fail(403, no);
     const segment = segmentOf(body.segment);
     const { results } = await db.prepare('SELECT id, segment, answer FROM trivia_questions').all();
     const set = pickQuestions(results, segment, rand);
     if (!set.length) return fail(409, 'No questions have been added for this section yet.');
+    const used = await ticket.use(); if (used) return fail(403, used);
     const id = crypto.randomUUID().replace(/-/g, '');
     const items = set.map((q) => ({ id: q.id, order: shuffled([0, 1, 2, 3], rand) }));
     await db.batch([

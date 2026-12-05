@@ -1,10 +1,12 @@
-// Trivia Quiz, solo: 25 multiple-choice questions, 20 seconds each. +10 right, −5 wrong, 0 for a skip or no answer.
+// Trivia Quiz, solo: 25 multiple-choice questions, 13 seconds each. +10 right, −5 wrong, 0 for a skip or no answer.
 // Players pick Anime or Genshin (no mixed round). The server keeps the clock and the answers, and says nothing
 // about right or wrong during the game: a picked answer is only "saved". The score shows on the thank-you screen.
-import { api, ensurePlayer, liveBoard, signup, thanks } from './players.js';
+import { api, approval, doneTicket, ensurePlayer, liveBoard, signup, thanks } from './players.js';
+import { demoPlayer, triviaDemo, triviaGuide } from './howto.js';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 const SIDE = { anime: 'Anime', genshin: 'Genshin' };
+const NEXT_MS = 1200;   // pause after an answer or time-up before the next question shows by itself
 
 export function createTrivia({ app, esc, icon, stopMusic, setCleanup }) {
   const call = (url, body) => api(`/api/trivia${url}`, body);
@@ -16,29 +18,33 @@ export function createTrivia({ app, esc, icon, stopMusic, setCleanup }) {
     const { rules, counts } = info, count = counts[segment] || 0;
     host.innerHTML = `
       <h2 class="display">How it works</h2>
-      <ul class="facts amq-rules">
-        <li>${count ? `${Math.min(rules.rounds, count)} questions, ${rules.time} seconds each` : 'No questions added yet'}</li>
-        <li>Pick one of four answers, or skip</li>
-        <li><span class="pts-row"><b>+${rules.right}</b> right <b>${rules.wrong}</b> wrong <b>0</b> skipped</span></li>
-      </ul>
+      <div id="tv-demo"></div>
+      ${triviaGuide(esc, segment, rules, count)}
       <div id="signup"></div>
       <p class="hint err" id="tv-error" hidden></p>
       <div class="form-foot"><button class="btn" id="tv-go" ${count ? '' : 'disabled'}>${count ? 'Start' : 'Questions coming soon'}</button></div>`;
+    demoPlayer(host.querySelector('#tv-demo'), esc, triviaDemo(segment));
     signup(host.querySelector('#signup'), esc);
     if (boardHost) setCleanup(liveBoard(boardHost, esc, { event: 'trivia', segment }));
     host.querySelector('#tv-go').addEventListener('click', async (e) => {
       const btn = e.currentTarget, err = host.querySelector('#tv-error');
       btn.disabled = true; err.hidden = true;
-      try { await ensurePlayer(host); } catch { btn.disabled = false; return; }
-      try { await play(segment, rules); } catch (ex) {
-        btn.disabled = false; err.textContent = ex.message; err.hidden = false;
+      try { await ensurePlayer(host, esc); } catch { btn.disabled = false; return; }
+      try {
+        // Paid at the desk: the stall team approves this game first, then it starts with that approval.
+        const ticket = await approval(esc, { event: 'trivia', segment, mode: 'solo', label: `Trivia, ${SIDE[segment]}` });
+        await play(segment, rules, ticket);
+      } catch (ex) {
+        if (ex.status === 403) doneTicket('trivia', 'solo');
+        btn.disabled = false; if (ex.quiet) return; err.textContent = ex.message; err.hidden = false;
         if (ex.status === 401) signup(host.querySelector('#signup'), esc);
       }
     });
   }
 
-  async function play(segment, rules) {
-    const game = await call('/games', { segment });
+  async function play(segment, rules, ticket) {
+    const game = await call('/games', { segment, ticket });
+    doneTicket('trivia', 'solo');
     let timer = null, alive = true, onKey = null;
     const stop = () => { alive = false; clearInterval(timer); if (onKey) removeEventListener('keydown', onKey); };
     setCleanup(stop);
@@ -91,9 +97,8 @@ export function createTrivia({ app, esc, icon, stopMusic, setCleanup }) {
         if (!verdict.textContent) verdict.textContent = why === 'time' ? 'Time up' : choice === null ? 'Skipped' : 'Answer saved';
         if (!r.done) upcoming = fetchQuestion(n + 1);
         const finish = () => thanks(app, esc, { event: 'trivia', segment, label: `Trivia, ${SIDE[segment]}`, score: r.score ?? 0, setCleanup, again: () => dispatchEvent(new HashChangeEvent('hashchange')) });
-        $('#next-slot').innerHTML = `<button class="btn btn-sm" id="next">${r.done ? 'Finish' : 'Next question'}</button>`;
-        $('#next').addEventListener('click', () => (r.done ? (stop(), finish()) : round(n + 1, upcoming)));
-        $('#next').focus();
+        // The next question follows by itself after a moment; no Next button to press.
+        setTimeout(() => { if (alive) (r.done ? (stop(), finish()) : round(n + 1, upcoming)); }, NEXT_MS);
       }
 
       opts.forEach((b) => b.addEventListener('click', () => answer(+b.dataset.k)));
